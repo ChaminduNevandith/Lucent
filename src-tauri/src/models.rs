@@ -71,11 +71,11 @@ impl WidgetKind {
     /// default width, default height, min width, min height
     pub fn size(self) -> (u32, u32, u32, u32) {
         match self {
-            WidgetKind::Clock => (340, 180, 220, 120),
+            WidgetKind::Clock => (380, 200, 220, 120),
             WidgetKind::System => (300, 300, 240, 200),
-            WidgetKind::Media => (380, 148, 300, 110),
-            WidgetKind::Weather => (300, 220, 240, 160),
-            WidgetKind::Calendar => (320, 320, 260, 260),
+            WidgetKind::Media => (400, 170, 300, 110),
+            WidgetKind::Weather => (320, 260, 240, 160),
+            WidgetKind::Calendar => (340, 340, 260, 260),
             WidgetKind::Launcher => (420, 180, 300, 140),
             WidgetKind::Quick => (300, 260, 240, 200),
         }

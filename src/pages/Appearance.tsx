@@ -37,7 +37,7 @@ export function AppearancePage() {
   const sample: WidgetInstance = useMemo(
     () =>
       clock
-        ? { ...clock, width: 380, height: 200 }
+        ? { ...clock, width: def.defaultWidth, height: def.defaultHeight }
         : {
             id: "sample-clock",
             kind: "clock",
@@ -46,8 +46,8 @@ export function AppearancePage() {
             monitor: 0,
             x: 0,
             y: 0,
-            width: 380,
-            height: 200,
+            width: def.defaultWidth,
+            height: def.defaultHeight,
             desktopLevel: true,
             alwaysOnTop: false,
             clickThrough: false,

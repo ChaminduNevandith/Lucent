@@ -11,8 +11,8 @@ export const widgetCatalog: WidgetDefinition[] = [
     tagline: "A quiet point in time",
     description:
       "Large-format clock with optional seconds, date and three typographic treatments.",
-    defaultWidth: 340,
-    defaultHeight: 180,
+    defaultWidth: 380,
+    defaultHeight: 200,
     minWidth: 220,
     minHeight: 120,
     category: "time",
@@ -50,8 +50,8 @@ export const widgetCatalog: WidgetDefinition[] = [
     tagline: "Now playing, without the noise",
     description:
       "Reads Windows Global System Media Transport Controls. Artwork, seek state and transport controls.",
-    defaultWidth: 380,
-    defaultHeight: 148,
+    defaultWidth: 400,
+    defaultHeight: 170,
     minWidth: 300,
     minHeight: 110,
     category: "media",
@@ -63,8 +63,8 @@ export const widgetCatalog: WidgetDefinition[] = [
     tagline: "The sky, at a glance",
     description:
       "Open-Meteo conditions with a short forecast. Requests are cached for 15 minutes and only made when configured.",
-    defaultWidth: 300,
-    defaultHeight: 220,
+    defaultWidth: 320,
+    defaultHeight: 260,
     minWidth: 240,
     minHeight: 160,
     category: "ambient",
@@ -76,8 +76,8 @@ export const widgetCatalog: WidgetDefinition[] = [
     tagline: "A minimal month",
     description:
       "A crisp month grid with today clearly marked. Week start is configurable.",
-    defaultWidth: 320,
-    defaultHeight: 320,
+    defaultWidth: 340,
+    defaultHeight: 340,
     minWidth: 260,
     minHeight: 260,
     category: "time",
