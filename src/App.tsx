@@ -1,0 +1,140 @@
+import { useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { ComponentType } from "react";
+import type { PageId } from "./types";
+import { useConfigStore } from "./stores/config";
+import { useUiStore } from "./stores/ui";
+import { isTauri, on } from "./lib/tauri";
+import { useThemeEffect } from "./hooks/useTheme";
+import { Sidebar } from "./components/layout/Sidebar";
+import { TopBar } from "./components/layout/TopBar";
+import { Toasts } from "./components/ui/Toasts";
+import { Logo } from "./components/ui/Logo";
+import { WidgetConfigurator } from "./components/widgets/WidgetConfigurator";
+import { DashboardPage } from "./pages/Dashboard";
+import { WidgetsPage } from "./pages/Widgets";
+import { AppearancePage } from "./pages/Appearance";
+import { WallpaperPage } from "./pages/Wallpaper";
+import { LayoutsPage } from "./pages/Layouts";
+import { SettingsPage } from "./pages/Settings";
+
+const pages: Record<PageId, ComponentType> = {
+  dashboard: DashboardPage,
+  widgets: WidgetsPage,
+  appearance: AppearancePage,
+  wallpaper: WallpaperPage,
+  layouts: LayoutsPage,
+  settings: SettingsPage,
+};
+
+const validPages: PageId[] = ["dashboard", "widgets", "appearance", "wallpaper", "layouts", "settings"];
+
+export default function App() {
+  const config = useConfigStore((s) => s.config);
+  const loaded = useConfigStore((s) => s.loaded);
+  const load = useConfigStore((s) => s.load);
+  const page = useUiStore((s) => s.page);
+  const setPage = useUiStore((s) => s.setPage);
+  const openDrawer = useUiStore((s) => s.openWidgetDrawer);
+  useThemeEffect(config);
+  const Page = pages[page];
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    document.body.classList.remove("widget-mode");
+    document.documentElement.classList.remove("widget-mode");
+    document.title = "Lucent — Control Center";
+  }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    void on<{ page?: string; widgetId?: string }>("navigate", (payload) => {
+      if (payload.page && validPages.includes(payload.page as PageId)) {
+        setPage(payload.page as PageId);
+      }
+      if (payload.widgetId) {
+        openDrawer(payload.widgetId);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => unlisten?.();
+  }, [setPage, openDrawer]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!event.ctrlKey) return;
+      const index = Number(event.key);
+      if (index >= 1 && index <= 6) {
+        event.preventDefault();
+        setPage(validPages[index - 1]);
+      }
+      if (event.key === ",") {
+        event.preventDefault();
+        setPage("settings");
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [setPage]);
+
+  useEffect(() => {
+    if (isTauri()) {
+      void getCurrentWindow().show();
+    }
+  }, [loaded]);
+
+  if (!loaded) {
+    return (
+      <div className="main-canvas flex h-full w-full flex-col items-center justify-center gap-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="flex flex-col items-center"
+        >
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.03]">
+            <Logo size={32} className="text-[var(--text-primary)]" />
+          </div>
+          <p className="mt-5 font-display text-[15px] tracking-[0.14em] text-[var(--text-primary)]/80">
+            LUCENT
+          </p>
+          <div className="mt-3 h-[2px] w-24 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="h-full w-1/2 animate-shimmer rounded-full bg-accent/60" />
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="main-canvas flex h-full w-full overflow-hidden">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar />
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1360px] px-7 py-6">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={page}
+                initial={{ opacity: 0, y: 7 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Page />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </main>
+      </div>
+      <Toasts />
+      <WidgetConfigurator />
+    </div>
+  );
+}
