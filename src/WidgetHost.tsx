@@ -1,9 +1,8 @@
 import { useEffect } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WidgetSurface, WidgetRenderer } from "./widgets/WidgetHost";
 import { useConfigStore } from "./stores/config";
 import { useThemeEffect } from "./hooks/useTheme";
-import { isTauri, on } from "./lib/tauri";
+import { on } from "./lib/tauri";
 import { Logo } from "./components/ui/Logo";
 
 export function WidgetHost({ instanceId }: { instanceId: string }) {
@@ -25,13 +24,6 @@ export function WidgetHost({ instanceId }: { instanceId: string }) {
       void unlisten.then((fn) => fn());
     };
   }, []);
-
-  useEffect(() => {
-    if (!loaded || !instance || !isTauri()) return;
-    void getCurrentWindow()
-      .show()
-      .catch((error) => console.error("Could not show widget window", error));
-  }, [loaded, instance?.id]);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--font-scale", String(config.theme.fontScale));

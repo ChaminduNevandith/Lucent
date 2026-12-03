@@ -209,7 +209,10 @@ fn sync_widget_windows(
     for (label, window) in app.webview_windows() {
         if label.starts_with("widget-") && !widget_labels.contains(&label) {
             if let Err(error) = window.close() {
-                failures.push(format!("Could not close removed widget {label}: {error}"));
+                crate::diag::log(
+                    app,
+                    &format!("Could not close removed widget {label}: {error}"),
+                );
             }
         }
     }
@@ -235,7 +238,9 @@ fn sync_widget_windows(
                 let _ = window.set_always_on_bottom(widget.desktop_level);
                 let _ = window.set_ignore_cursor_events(widget.click_through);
                 let _ = window.set_title(&widget.name);
-                let _ = window.show();
+                if let Err(error) = window.show() {
+                    failures.push(format!("Could not show {}: {error}", widget.name));
+                }
             } else {
                 let _ = window.hide();
             }
@@ -273,11 +278,20 @@ fn sync_widget_windows(
             width: 220.0,
             height: 120.0,
         })));
+        if let Err(error) = window.show() {
+            failures.push(format!("Could not show {}: {error}", widget.name));
+        }
     }
-    for failure in failures {
+    for failure in &failures {
         crate::diag::log(app, &format!("widget window sync failed: {failure}"));
     }
-    Ok(())
+    if failures.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Widget window synchronization failed: {}",
+        failures.join("; ")
+    ))
 }
 
 fn refresh_runtime(app: &AppHandle) {
@@ -328,7 +342,7 @@ fn get_config(state: State<'_, AppState>) -> AppConfig {
 }
 
 #[tauri::command]
-fn save_config(
+async fn save_config(
     app: AppHandle,
     state: State<'_, AppState>,
     config: AppConfig,
@@ -338,7 +352,7 @@ fn save_config(
 }
 
 #[tauri::command]
-fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
+async fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
     let previous = app.state::<AppState>().config.lock().unwrap().clone();
     let mut config = AppConfig::new_default();
     config::sanitize(&mut config);
@@ -353,7 +367,7 @@ fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn open_main_window(app: AppHandle) -> Result<(), String> {
+async fn open_main_window(app: AppHandle) -> Result<(), String> {
     main_window(&app)
 }
 
@@ -472,7 +486,7 @@ fn persist_widget_bounds(app: AppHandle, label: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> {
+async fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> {
     let _ = app.emit(
         "navigate",
         NavigatePayload {
@@ -480,11 +494,11 @@ fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> {
             widget_id: Some(id),
         },
     );
-    open_main_window(app)
+    open_main_window(app).await
 }
 
 #[tauri::command]
-fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
+async fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
     wallpaper::validate_video_path(&path)?;
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config.wallpaper.video_path = Some(path);
@@ -494,7 +508,7 @@ fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn set_wallpaper_playback(app: AppHandle, action: String) -> Result<AppConfig, String> {
+async fn set_wallpaper_playback(app: AppHandle, action: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     match action.as_str() {
         "play" => {
@@ -519,7 +533,7 @@ fn set_wallpaper_playback(app: AppHandle, action: String) -> Result<AppConfig, S
 }
 
 #[tauri::command]
-fn set_wallpaper_restore_on_startup(
+async fn set_wallpaper_restore_on_startup(
     app: AppHandle,
     restore_on_startup: bool,
 ) -> Result<AppConfig, String> {
@@ -529,16 +543,35 @@ fn set_wallpaper_restore_on_startup(
 }
 
 #[tauri::command]
-fn set_widget_enabled(app: AppHandle, id: String, enabled: bool) -> Result<AppConfig, String> {
-    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
-    if let Some(widget) = config.widgets.iter_mut().find(|w| w.id == id) {
-        widget.enabled = enabled;
+async fn set_widget_enabled(
+    app: AppHandle,
+    id: String,
+    enabled: bool,
+) -> Result<AppConfig, String> {
+    let previous = app.state::<AppState>().config.lock().unwrap().clone();
+    let mut config = previous.clone();
+    let widget = config
+        .widgets
+        .iter_mut()
+        .find(|widget| widget.id == id)
+        .ok_or_else(|| format!("Widget not found: {id}"))?;
+    widget.enabled = enabled;
+    match save_config_inner(&app, config) {
+        Ok(config) => Ok(config),
+        Err(error) => {
+            if let Err(rollback_error) = save_config_inner(&app, previous) {
+                crate::diag::log(
+                    &app,
+                    &format!("widget enable rollback failed: {rollback_error}"),
+                );
+            }
+            Err(error)
+        }
     }
-    save_config_inner(&app, config)
 }
 
 #[tauri::command]
-fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
+async fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
     let kind = match kind.as_str() {
         "clock" => WidgetKind::Clock,
         "system" => WidgetKind::System,
@@ -556,7 +589,7 @@ fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn remove_widget(app: AppHandle, id: String) -> Result<AppConfig, String> {
+async fn remove_widget(app: AppHandle, id: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config.widgets.retain(|w| w.id != id);
     if let Some(window) = app.get_webview_window(&widget_label(&id)) {
@@ -566,7 +599,7 @@ fn remove_widget(app: AppHandle, id: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn set_performance_mode(app: AppHandle, mode: String) -> Result<AppConfig, String> {
+async fn set_performance_mode(app: AppHandle, mode: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config.settings.performance_mode = match mode.as_str() {
         "performance" => PerformanceMode::Performance,
@@ -579,7 +612,7 @@ fn set_performance_mode(app: AppHandle, mode: String) -> Result<AppConfig, Strin
 }
 
 #[tauri::command]
-fn apply_preset(app: AppHandle, key: String) -> Result<AppConfig, String> {
+async fn apply_preset(app: AppHandle, key: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     let Some(preset) = config::preset(&key) else {
         return Err("Unknown theme preset".into());
@@ -589,7 +622,7 @@ fn apply_preset(app: AppHandle, key: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn save_layout(app: AppHandle, name: String) -> Result<AppConfig, String> {
+async fn save_layout(app: AppHandle, name: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     let id = format!("layout-{}", config::timestamp_id());
     let layout = Layout {
@@ -605,7 +638,7 @@ fn save_layout(app: AppHandle, name: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn load_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
+async fn load_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     let Some(layout) = config.layouts.iter().find(|l| l.id == id).cloned() else {
         return Err("Layout not found".into());
@@ -620,7 +653,7 @@ fn load_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn delete_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
+async fn delete_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config.layouts.retain(|layout| layout.id != id);
     if config.active_layout.as_deref() == Some(&id) {
@@ -630,7 +663,7 @@ fn delete_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-fn rename_layout(app: AppHandle, id: String, name: String) -> Result<AppConfig, String> {
+async fn rename_layout(app: AppHandle, id: String, name: String) -> Result<AppConfig, String> {
     let name = name.trim();
     if name.is_empty() {
         return Err("Layout name cannot be empty".into());
@@ -646,7 +679,7 @@ fn rename_layout(app: AppHandle, id: String, name: String) -> Result<AppConfig, 
 }
 
 #[tauri::command]
-fn update_layout(
+async fn update_layout(
     app: AppHandle,
     id: String,
     widgets: Vec<WidgetInstance>,
@@ -662,7 +695,7 @@ fn update_layout(
 }
 
 #[tauri::command]
-fn reset_layout(app: AppHandle) -> Result<AppConfig, String> {
+async fn reset_layout(app: AppHandle) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config::reset_widget_geometry(&mut config);
     save_config_inner(&app, config)
@@ -1304,9 +1337,14 @@ pub fn run() {
                 weather: Mutex::new(WeatherCache::default()),
             });
             let _ = main_window(app.handle());
-            let _ = sync_widget_windows(app.handle(), None, false);
+            if let Err(error) = sync_widget_windows(app.handle(), None, false) {
+                crate::diag::log(app.handle(), &format!("widget startup failed: {error}"));
+            }
             if let Err(error) = sync_dock_window(app.handle()) {
-                crate::diag::log(app.handle(), &format!("desktop dock startup failed: {error}"));
+                crate::diag::log(
+                    app.handle(),
+                    &format!("desktop dock startup failed: {error}"),
+                );
             }
             if let Err(error) = wallpaper::sync(app.handle()) {
                 crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
