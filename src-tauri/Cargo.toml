@@ -56,6 +56,8 @@ windows = { version = "0.61", features = [
   "Graphics_Imaging"
 ] }
 wmi = { version = "0.18", default-features = false }
+tauri-plugin-updater = "=2.8.0"
+tauri-plugin-process = "=2.3.0"
 
 [features]
 default = ["custom-protocol"]

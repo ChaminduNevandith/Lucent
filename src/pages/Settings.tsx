@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 import {
   AlarmClock,
   BatteryCharging,
@@ -84,6 +86,10 @@ export function SettingsPage() {
   const [autostart, setAutostart] = useState(config.settings.startWithWindows);
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [availableUpdate, setAvailableUpdate] =
+    useState<Awaited<ReturnType<typeof check>>>(null);
+  const [updateStatus, setUpdateStatus] = useState("Check for a newer Lucent release.");
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -151,6 +157,46 @@ export function SettingsPage() {
       await commands.quit();
     } catch (error) {
       toast("Could not save before quitting", errorMessage(error), "error");
+    }
+  };
+
+  const checkForUpdates = async () => {
+    if (!isTauri()) {
+      setUpdateStatus("Update checks are available in the installed desktop app.");
+      return;
+    }
+    setUpdateBusy(true);
+    setAvailableUpdate(null);
+    setUpdateStatus("Checking for updates…");
+    try {
+      const next = await check();
+      setAvailableUpdate(next);
+      setUpdateStatus(next ? `Version ${next.version} is available.` : "Lucent is up to date.");
+    } catch (error) {
+      const message = errorMessage(error);
+      setUpdateStatus(`Update check failed: ${message}`);
+      toast("Could not check for updates", message, "error");
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const installUpdate = async () => {
+    if (!availableUpdate) return;
+    setUpdateBusy(true);
+    setUpdateStatus(`Downloading version ${availableUpdate.version}…`);
+    try {
+      await availableUpdate.downloadAndInstall((event) => {
+        if (event.event === "Finished") {
+          setUpdateStatus("Update downloaded. Restarting Lucent…");
+        }
+      });
+      await relaunch();
+    } catch (error) {
+      const message = errorMessage(error);
+      setUpdateStatus(`Update installation failed: ${message}`);
+      toast("Could not install update", message, "error");
+      setUpdateBusy(false);
     }
   };
 
@@ -345,6 +391,43 @@ export function SettingsPage() {
         </div>
 
         <div className="col-span-12 space-y-4 xl:col-span-4">
+          <Panel className="p-5">
+            <SectionHeader
+              eyebrow="Updates"
+              title="Software updates"
+              description="Check for a signed Lucent release and install it when you’re ready."
+            />
+            <p role="status" className="mt-3 text-[10px] leading-relaxed text-muted">
+              {updateStatus}
+            </p>
+            {availableUpdate?.body && (
+              <p className="mt-2 whitespace-pre-wrap text-[10px] leading-relaxed text-faint">
+                {availableUpdate.body}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={() => void checkForUpdates()}
+                disabled={updateBusy || !isTauri()}
+              >
+                <RefreshCw size={12} className={updateBusy ? "animate-spin" : undefined} />
+                Check for updates
+              </Button>
+              {availableUpdate && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void installUpdate()}
+                  disabled={updateBusy}
+                >
+                  <RefreshCw size={12} />
+                  Install and restart
+                </Button>
+              )}
+            </div>
+          </Panel>
+
           <Panel className="p-5">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent/20 bg-accent/[0.06] text-accent">
