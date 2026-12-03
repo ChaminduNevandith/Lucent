@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppInfo, MediaInfo, Metrics, MonitorInfo, VolumeInfo } from "../types";
-import { commands, on } from "../lib/tauri";
-import { isTauri } from "../lib/tauri";
+import { commands, errorMessage, isTauri, on } from "../lib/tauri";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const emptyMetrics: Metrics = {
@@ -173,13 +172,14 @@ export function useVolume(active = true): {
   };
 }
 
-export function useAppInfo(): AppInfo | null {
+export function useAppInfo(): { info: AppInfo | null; error: string | null } {
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!isTauri()) return;
-    void commands.getAppInfo().then(setInfo).catch(() => {});
+    void commands.getAppInfo().then(setInfo).catch((reason) => setError(errorMessage(reason)));
   }, []);
-  return info;
+  return { info, error };
 }
 
 /** Aligned clock tick that only re-renders when the displayed unit changes. */

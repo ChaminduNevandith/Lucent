@@ -83,21 +83,18 @@ export function DashboardPage() {
     return "Good evening";
   })();
 
-  const toggleWidget = (widget: WidgetInstance) => {
-    update((draft) => {
-      const w = draft.widgets.find((x) => x.id === widget.id);
-      if (w) w.enabled = !w.enabled;
-    });
+  const toggleWidget = async (widget: WidgetInstance) => {
     const enabled = !widget.enabled;
-    void commands
-      .setWidgetEnabled(widget.id, enabled)
-      .then((next) => replace(next))
-      .catch((error) => toast("Could not update widget", errorMessage(error), "error"));
-    toast(
-      widget.enabled ? `${widget.name} removed from desktop` : `${widget.name} placed on desktop`,
-      widget.enabled ? "You can restore it from the widget library." : "Drag it anywhere; position is saved.",
-      "success",
-    );
+    try {
+      replace(await commands.setWidgetEnabled(widget.id, enabled));
+      toast(
+        enabled ? `${widget.name} placed on desktop` : `${widget.name} removed from desktop`,
+        enabled ? "Drag it anywhere; position is saved." : "You can restore it from the widget library.",
+        "success",
+      );
+    } catch (error) {
+      toast("Could not update widget", errorMessage(error), "error");
+    }
   };
 
   return (

@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AppEntry, GeoResult, WidgetInstance } from "../../types";
-import { commands, errorMessage } from "../../lib/tauri";
+import { commands, errorMessage, isTauri } from "../../lib/tauri";
 import { useConfigStore } from "../../stores/config";
 import { useUiStore } from "../../stores/ui";
 import { useMonitors } from "../../hooks/useSystem";
@@ -32,6 +32,7 @@ export function WidgetConfigurator() {
   const openDrawer = useUiStore((s) => s.openWidgetDrawer);
   const config = useConfigStore((s) => s.config);
   const update = useConfigStore((s) => s.update);
+  const replace = useConfigStore((s) => s.replace);
   const toast = useUiStore((s) => s.toast);
   const monitors = useMonitors();
   const instance = config.widgets.find((w) => w.id === selected);
@@ -50,14 +51,35 @@ export function WidgetConfigurator() {
     });
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!instance) return;
     if (!window.confirm(`Remove ${instance.name} from your composition?`)) return;
-    update((draft) => {
-      draft.widgets = draft.widgets.filter((w) => w.id !== instance.id);
-    });
-    openDrawer(null);
-    toast(`${instance.name} removed`, "Add it again any time from the library.", "success");
+    try {
+      if (isTauri()) {
+        replace(await commands.removeWidget(instance.id));
+      } else {
+        update((draft) => {
+          draft.widgets = draft.widgets.filter((w) => w.id !== instance.id);
+        });
+      }
+      openDrawer(null);
+      toast(`${instance.name} removed`, "Add it again any time from the library.", "success");
+    } catch (error) {
+      toast("Could not remove widget", errorMessage(error), "error");
+    }
+  };
+
+  const setEnabled = async (enabled: boolean) => {
+    if (!instance) return;
+    if (!isTauri()) {
+      patch((widget) => { widget.enabled = enabled; });
+      return;
+    }
+    try {
+      replace(await commands.setWidgetEnabled(instance.id, enabled));
+    } catch (error) {
+      toast("Could not update widget", errorMessage(error), "error");
+    }
   };
 
   if (!instance) return null;
@@ -97,11 +119,7 @@ export function WidgetConfigurator() {
             <ToggleChip
               active={instance.enabled}
               label={instance.enabled ? "On desktop" : "Disabled"}
-              onClick={() => {
-                const enabled = !instance.enabled;
-                patch((w) => { w.enabled = enabled; });
-                void commands.setWidgetEnabled(instance.id, enabled).catch(() => {});
-              }}
+              onClick={() => void setEnabled(!instance.enabled)}
             />
             <ToggleChip
               active={instance.alwaysOnTop}

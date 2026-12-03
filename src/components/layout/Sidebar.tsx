@@ -44,6 +44,7 @@ export function Sidebar() {
   const config = useConfig();
   const toast = useUiStore((s) => s.toast);
   const saving = useConfigStore((s) => s.saving);
+  const configError = useConfigStore((s) => s.error);
 
   const setMode = async (mode: PerformanceMode) => {
     try {
@@ -140,18 +141,23 @@ export function Sidebar() {
         <div className="mt-3 flex items-center justify-between px-1.5">
           <span className="text-[9.5px] text-faint">v0.1.0 · local</span>
           <span
+            title={configError ?? undefined}
             className={cn(
               "flex items-center gap-1.5 text-[9.5px]",
-              saving ? "text-accent" : "text-faint",
+              saving ? "text-accent" : configError ? "text-[#ffb4b4]" : "text-faint",
             )}
           >
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full",
-                saving ? "animate-pulse bg-accent" : "bg-[var(--text-tertiary)]/60",
+                saving
+                  ? "animate-pulse bg-accent"
+                  : configError
+                    ? "bg-[#ff8a8a]"
+                    : "bg-[var(--text-tertiary)]/60",
               )}
             />
-            {saving ? "Saving" : "Saved"}
+            {saving ? "Saving" : configError ? "Sync issue" : "Saved"}
           </span>
         </div>
       </div>

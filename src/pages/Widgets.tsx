@@ -224,20 +224,19 @@ export function WidgetsPage() {
                       <Toggle
                         checked={instance.enabled}
                         onChange={(v) => {
-                          update((draft) => {
-                            const w = draft.widgets.find((x) => x.id === instance.id);
-                            if (w) w.enabled = v;
-                          });
                           void commands
                             .setWidgetEnabled(instance.id, v)
-                            .then((next) => replace(next))
+                            .then((next) => {
+                              replace(next);
+                              toast(
+                                v ? `${def.name} enabled` : `${def.name} hidden`,
+                                v ? "Its window is now part of your desktop." : "You can re-enable it here at any time.",
+                                "success",
+                              );
+                            })
                             .catch((error) =>
                               toast("Could not update widget", errorMessage(error), "error"),
                             );
-                          toast(
-                            v ? `${def.name} enabled` : `${def.name} hidden`,
-                            v ? "Its window is now part of your desktop." : "You can re-enable it here at any time.",
-                          );
                         }}
                         label={`Toggle ${def.name}`}
                       />

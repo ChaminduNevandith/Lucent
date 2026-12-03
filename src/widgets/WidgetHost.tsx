@@ -4,8 +4,9 @@ import { GripVertical, Settings2, EyeOff, Layers, RefreshCw } from "lucide-react
 import * as Lucide from "lucide-react";
 import type { WidgetInstance, WidgetKind } from "../types";
 import { widgetDefinition } from "../lib/widgets";
-import { commands, isTauri } from "../lib/tauri";
+import { commands, errorMessage, isTauri } from "../lib/tauri";
 import { useConfigStore } from "../stores/config";
+import { useUiStore } from "../stores/ui";
 import { cn, hexToRgb } from "../lib/utils";
 
 type WidgetResizeDirection =
@@ -96,6 +97,8 @@ export function WidgetSurface({
 }) {
   const config = useConfigStore((s) => s.config);
   const update = useConfigStore((s) => s.update);
+  const replace = useConfigStore((s) => s.replace);
+  const toast = useUiStore((s) => s.toast);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chrome, setChrome] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -165,15 +168,13 @@ export function WidgetSurface({
     [preview],
   );
 
-  const hide = () => {
-    update((draft) => {
-      const w = draft.widgets.find((x) => x.id === instance.id);
-      if (w) w.enabled = false;
-    });
-    void commands
-      .setWidgetEnabled(instance.id, false)
-      .catch(() => {});
-    setMenuOpen(false);
+  const hide = async () => {
+    try {
+      replace(await commands.setWidgetEnabled(instance.id, false));
+      setMenuOpen(false);
+    } catch (error) {
+      toast("Could not hide widget", errorMessage(error), "error");
+    }
   };
 
   const resetSize = () => {

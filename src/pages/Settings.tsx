@@ -21,7 +21,7 @@ import type { PerformanceMode } from "../types";
 import { useConfig, useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
 import { useAppInfo } from "../hooks/useSystem";
-import { commands, errorMessage } from "../lib/tauri";
+import { commands, errorMessage, isTauri } from "../lib/tauri";
 import { Button } from "../components/ui/Button";
 import { Panel, SectionHeader } from "../components/ui/Panel";
 import { SettingRow } from "../components/ui/Field";
@@ -80,19 +80,20 @@ export function SettingsPage() {
   const reset = useConfigStore((s) => s.reset);
   const commitNow = useConfigStore((s) => s.commitNow);
   const toast = useUiStore((s) => s.toast);
-  const info = useAppInfo();
+  const { info, error: appInfoError } = useAppInfo();
   const [autostart, setAutostart] = useState(config.settings.startWithWindows);
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (!isTauri()) return;
     void commands
       .getAutostart()
       .then((value) => {
         setAutostart(value);
         update((draft) => { draft.settings.startWithWindows = value; });
       })
-      .catch(() => {});
+      .catch((error) => toast("Could not read startup setting", errorMessage(error), "error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -130,7 +131,13 @@ export function SettingsPage() {
     try {
       await reset();
       setResetOpen(false);
-      toast("Lucent reset", "Configuration restored to defaults. Widget windows were rebuilt.", "success");
+      toast(
+        "Lucent reset",
+        isTauri()
+          ? "Configuration restored to defaults. Widget windows were rebuilt."
+          : "Configuration restored to defaults in this preview.",
+        "success",
+      );
     } catch (error) {
       toast("Reset failed", errorMessage(error), "error");
     } finally {
@@ -139,8 +146,12 @@ export function SettingsPage() {
   };
 
   const quit = async () => {
-    await commitNow();
-    void commands.quit();
+    try {
+      await commitNow();
+      await commands.quit();
+    } catch (error) {
+      toast("Could not save before quitting", errorMessage(error), "error");
+    }
   };
 
   return (
@@ -290,6 +301,11 @@ export function SettingsPage() {
           <Panel className="p-5">
             <SectionHeader eyebrow="Data" title="Local configuration" />
             <div className="mt-3">
+              {appInfoError && (
+                <p role="status" className="mb-2 text-[10px] text-[#ffb4b4]">
+                  Could not load application details: {appInfoError}
+                </p>
+              )}
               <SettingRow
                 icon={<FolderOpen size={14} />}
                 title="Configuration file"

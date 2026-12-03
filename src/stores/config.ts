@@ -17,7 +17,7 @@ interface ConfigState {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSave = false;
-let savePromise: Promise<void> | null = null;
+let savePromise: Promise<boolean> | null = null;
 let eventsBound = false;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -37,8 +37,8 @@ const mergeBounds = (local: AppConfig, remote: AppConfig): AppConfig => {
 };
 
 export const useConfigStore = create<ConfigState>((set, get) => {
-  const runSave = async () => {
-    if (!isTauri()) return;
+  const runSave = async (): Promise<boolean> => {
+    if (!isTauri()) return true;
     const config = get().config;
     pendingSave = true;
     set({ saving: true });
@@ -50,9 +50,11 @@ export const useConfigStore = create<ConfigState>((set, get) => {
         saving: false,
         error: null,
       }));
+      return true;
     } catch (error) {
       pendingSave = false;
       set({ saving: false, error: errorMessage(error) });
+      return false;
     }
   };
 
@@ -111,18 +113,30 @@ export const useConfigStore = create<ConfigState>((set, get) => {
         saveTimer = null;
       }
       if (savePromise) await savePromise;
-      await runSave();
+      savePromise = null;
+      if (!(await runSave())) {
+        throw new Error(get().error ?? "Could not save configuration.");
+      }
     },
     replace: (config) => {
-      set({ config: clone(config) });
+      set({ config: clone(config), error: null });
     },
     reset: async () => {
-      if (!isTauri()) return;
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        pendingSave = false;
+      }
+      if (savePromise) {
+        await savePromise;
+        savePromise = null;
+      }
       try {
-        const config = await commands.resetConfig();
+        const config = isTauri() ? await commands.resetConfig() : clone(fallbackConfig);
         set({ config, error: null });
       } catch (error) {
         set({ error: errorMessage(error) });
+        throw error;
       }
     },
   };

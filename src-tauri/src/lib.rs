@@ -1,7 +1,7 @@
 //! Lucent application runtime and Tauri command surface.
 
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -131,6 +131,18 @@ fn sync_widget_windows(
 ) -> Result<(), String> {
     let config = app.state::<AppState>().config.lock().unwrap().clone();
     let mut failures = Vec::new();
+    let widget_labels: HashSet<_> = config
+        .widgets
+        .iter()
+        .map(|widget| widget_label(&widget.id))
+        .collect();
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("widget-") && !widget_labels.contains(&label) {
+            if let Err(error) = window.close() {
+                failures.push(format!("Could not close removed widget {label}: {error}"));
+            }
+        }
+    }
     for widget in &config.widgets {
         let label = widget_label(&widget.id);
         if let Some(window) = app.get_webview_window(&label) {
