@@ -148,6 +148,9 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
+# Rust/Tauri build artifacts
+/src-tauri/target/
+
 # Turbo Repo (https://turborepo.dev/)
 .turbo
 

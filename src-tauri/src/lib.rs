@@ -1,0 +1,1293 @@
+//! Lucent application runtime and Tauri command surface.
+
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
+use windows::core::BOOL;
+use windows::Win32::Devices::Display::{
+    DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR,
+    GetPhysicalMonitorsFromHMONITOR, SetMonitorBrightness, PHYSICAL_MONITOR,
+};
+use windows::Win32::Foundation::{LPARAM, RECT, RPC_E_CHANGED_MODE};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+};
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+};
+use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
+use winreg::RegKey;
+use wmi::WMIConnection;
+mod apps;
+mod config;
+mod diag;
+mod media;
+mod models;
+mod monitor;
+mod wallpaper;
+
+use apps::AppsService;
+use media::MediaService;
+use models::*;
+use monitor::MetricsService;
+
+#[derive(Default)]
+struct WeatherCache {
+    reports: HashMap<String, WeatherReport>,
+}
+
+pub struct AppState {
+    config: Mutex<AppConfig>,
+    metrics: Arc<MetricsService>,
+    media: Arc<MediaService>,
+    apps: AppsService,
+    weather: Mutex<WeatherCache>,
+}
+
+fn main_window(app: &AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let config = app.state::<AppState>().config.lock().unwrap().clone();
+    let visible = !config.settings.start_minimized;
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("Lucent")
+        .inner_size(1180.0, 760.0)
+        .min_inner_size(980.0, 620.0)
+        .decorations(false)
+        .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .resizable(true)
+        .visible(visible)
+        .build()
+        .map_err(|e| format!("Could not create control center: {e}"))?;
+    if visible {
+        window.set_focus().ok();
+    }
+    Ok(())
+}
+
+fn widget_label(id: &str) -> String {
+    let safe: String = id
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' {
+                ch
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("widget-{}", safe.trim_matches('-'))
+}
+
+fn widget_geometry_changed(widget: &WidgetInstance, previous: Option<&AppConfig>) -> bool {
+    let Some(previous) = previous else {
+        return true;
+    };
+    let Some(old) = previous.widgets.iter().find(|old| old.id == widget.id) else {
+        return true;
+    };
+    old.monitor != widget.monitor
+        || old.x != widget.x
+        || old.y != widget.y
+        || old.width != widget.width
+        || old.height != widget.height
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn theme_changes_do_not_trigger_widget_geometry_sync() {
+        let previous = AppConfig::new_default();
+        let mut next = previous.clone();
+        next.theme.accent = "#123456".into();
+
+        assert!(next
+            .widgets
+            .iter()
+            .all(|widget| !widget_geometry_changed(widget, Some(&previous))));
+
+        next.widgets[0].width += 1;
+        assert!(widget_geometry_changed(&next.widgets[0], Some(&previous)));
+    }
+}
+
+fn sync_widget_windows(
+    app: &AppHandle,
+    previous: Option<&AppConfig>,
+    force_geometry: bool,
+) -> Result<(), String> {
+    let config = app.state::<AppState>().config.lock().unwrap().clone();
+    let mut failures = Vec::new();
+    for widget in &config.widgets {
+        let label = widget_label(&widget.id);
+        if let Some(window) = app.get_webview_window(&label) {
+            if widget.enabled {
+                if force_geometry || widget_geometry_changed(widget, previous) {
+                    let monitors = get_monitors();
+                    let monitor = monitors.get(widget.monitor).or_else(|| monitors.first());
+                    let (origin_x, origin_y) = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
+                    let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
+                        width: widget.width as f64,
+                        height: widget.height as f64,
+                    }));
+                    let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition {
+                        x: (origin_x + widget.x) as f64,
+                        y: (origin_y + widget.y) as f64,
+                    }));
+                }
+                let _ = window.set_resizable(true);
+                let _ = window.set_always_on_top(widget.always_on_top);
+                let _ = window.set_always_on_bottom(widget.desktop_level);
+                let _ = window.set_ignore_cursor_events(widget.click_through);
+                let _ = window.set_title(&widget.name);
+                let _ = window.show();
+            } else {
+                let _ = window.hide();
+            }
+            continue;
+        }
+        if !widget.enabled {
+            continue;
+        }
+        let monitors = get_monitors();
+        let monitor = monitors.get(widget.monitor).or_else(|| monitors.first());
+        let (origin_x, origin_y) = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
+        let url = format!("index.html?window=widget&id={}", widget.id);
+        let window = match WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
+            .title(&widget.name)
+            .inner_size(widget.width as f64, widget.height as f64)
+            .position((origin_x + widget.x) as f64, (origin_y + widget.y) as f64)
+            .decorations(false)
+            .transparent(true)
+            .background_color(tauri::window::Color(0, 0, 0, 0))
+            .resizable(true)
+            .always_on_top(widget.always_on_top)
+            .always_on_bottom(widget.desktop_level)
+            .skip_taskbar(true)
+            .visible(false)
+            .build()
+        {
+            Ok(window) => window,
+            Err(error) => {
+                failures.push(format!("{}: {}", widget.name, error));
+                continue;
+            }
+        };
+        window.set_ignore_cursor_events(widget.click_through).ok();
+        let _ = window.set_min_size(Some(tauri::Size::Logical(tauri::LogicalSize {
+            width: 220.0,
+            height: 120.0,
+        })));
+    }
+    for failure in failures {
+        crate::diag::log(app, &format!("widget window sync failed: {failure}"));
+    }
+    Ok(())
+}
+
+fn refresh_runtime(app: &AppHandle) {
+    let (mode, battery, media_enabled, interval) = {
+        let state = app.state::<AppState>();
+        let config = state.config.lock().unwrap();
+        (
+            config.settings.performance_mode,
+            config.settings.battery_friendly,
+            config
+                .widgets
+                .iter()
+                .any(|w| w.enabled && w.kind == WidgetKind::Media),
+            monitor::interval_for(&config),
+        )
+    };
+    let state = app.state::<AppState>();
+    state.metrics.set_interval(interval);
+    state.media.set_enabled(media_enabled);
+    let _ = mode;
+    let _ = battery;
+}
+
+fn save_config_inner(app: &AppHandle, mut config: AppConfig) -> Result<AppConfig, String> {
+    let previous = app.state::<AppState>().config.lock().unwrap().clone();
+    let wallpaper_changed = previous.wallpaper.video_path != config.wallpaper.video_path
+        || previous.wallpaper.enabled != config.wallpaper.enabled;
+    config::sanitize(&mut config);
+    config::save(app, &config).map_err(|e| e.to_string())?;
+    *app.state::<AppState>().config.lock().unwrap() = config.clone();
+    refresh_runtime(app);
+    sync_widget_windows(app, Some(&previous), false)?;
+    let wallpaper_sync = if wallpaper_changed {
+        wallpaper::sync(app)
+    } else {
+        Ok(())
+    };
+    let _ = app.emit("config-changed", &config);
+    wallpaper_sync?;
+    Ok(config)
+}
+
+#[tauri::command]
+fn get_config(state: State<'_, AppState>) -> AppConfig {
+    state.config.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn save_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: AppConfig,
+) -> Result<AppConfig, String> {
+    drop(state.config.lock());
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
+    let previous = app.state::<AppState>().config.lock().unwrap().clone();
+    let mut config = AppConfig::new_default();
+    config::sanitize(&mut config);
+    config::save(&app, &config)?;
+    *app.state::<AppState>().config.lock().unwrap() = config.clone();
+    refresh_runtime(&app);
+    sync_widget_windows(&app, Some(&previous), true)?;
+    wallpaper::sync(&app)?;
+    let _ = app.emit("config-changed", &config);
+    Ok(config)
+}
+
+#[tauri::command]
+fn open_main_window(app: AppHandle) -> Result<(), String> {
+    main_window(&app)
+}
+
+#[tauri::command]
+fn hide_main_window(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+fn get_monitors() -> Vec<MonitorInfo> {
+    monitors_native()
+}
+
+#[tauri::command]
+fn get_metrics(state: State<'_, AppState>) -> Metrics {
+    state.metrics.current()
+}
+
+#[tauri::command]
+fn subscribe_metrics(state: State<'_, AppState>, enabled: bool, label: Option<String>) {
+    let label = label.unwrap_or_else(|| "main".into());
+    if enabled {
+        state.metrics.subscribe(label.clone());
+        state.metrics.start();
+    } else {
+        state.metrics.unsubscribe(&label);
+    }
+}
+
+#[tauri::command]
+fn get_media(state: State<'_, AppState>) -> MediaInfo {
+    state.media.current()
+}
+
+#[tauri::command]
+fn media_action(state: State<'_, AppState>, action: String) -> Result<MediaInfo, String> {
+    state.media.action(&action)
+}
+
+#[tauri::command]
+fn list_apps(state: State<'_, AppState>, refresh: bool) -> Vec<AppEntry> {
+    state.apps.list(refresh)
+}
+
+#[tauri::command]
+fn launch_app(path: String) -> Result<(), String> {
+    apps::launch(&path)
+}
+
+#[tauri::command]
+fn set_start_with_windows(_app: AppHandle, enabled: bool) -> Result<bool, String> {
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+            KEY_READ | KEY_SET_VALUE,
+        )
+        .map_err(|e| format!("Could not open startup registry: {e}"))?;
+    if enabled {
+        let exe =
+            std::env::current_exe().map_err(|e| format!("Could not resolve executable: {e}"))?;
+        key.set_value("Lucent", &exe.to_string_lossy().to_string())
+            .map_err(|e| format!("Could not set startup entry: {e}"))?;
+    } else {
+        let _ = key.delete_value("Lucent");
+    }
+    Ok(enabled)
+}
+
+#[tauri::command]
+fn get_start_with_windows() -> bool {
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+        .and_then(|key| key.get_value::<String, _>("Lucent"))
+        .is_ok()
+}
+
+#[tauri::command]
+fn persist_widget_bounds(app: AppHandle, label: String) -> Result<(), String> {
+    let Some(window) = app.get_webview_window(&label) else {
+        return Ok(());
+    };
+    let state = app.state::<AppState>();
+    let mut config = state.config.lock().unwrap();
+    let Some(index) = config
+        .widgets
+        .iter()
+        .position(|widget| widget_label(&widget.id) == label)
+    else {
+        return Ok(());
+    };
+    let pos = window.outer_position().map_err(|e| e.to_string())?;
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    let widget = &mut config.widgets[index];
+    let monitors = monitors_native();
+    let monitor_index = monitor_containing(pos.x, pos.y, &monitors).unwrap_or(widget.monitor);
+    let monitor = monitors.get(monitor_index);
+    let origin = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
+    widget.monitor = monitor_index;
+    widget.x = pos.x - origin.0;
+    widget.y = pos.y - origin.1;
+    widget.width = size.width.max(220);
+    widget.height = size.height.max(120);
+    drop(config);
+    let saved = app.state::<AppState>().config.lock().unwrap().clone();
+    config::save(&app, &saved)?;
+    let _ = app.emit("config-changed", &saved);
+    Ok(())
+}
+
+#[tauri::command]
+fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> {
+    let _ = app.emit(
+        "navigate",
+        NavigatePayload {
+            page: Some("widgets".into()),
+            widget_id: Some(id),
+        },
+    );
+    open_main_window(app)
+}
+
+#[tauri::command]
+fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
+    wallpaper::validate_video_path(&path)?;
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.wallpaper.video_path = Some(path);
+    config.wallpaper.enabled = true;
+    config.wallpaper.paused = false;
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn set_wallpaper_playback(app: AppHandle, action: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    match action.as_str() {
+        "play" => {
+            let path = config
+                .wallpaper
+                .video_path
+                .as_deref()
+                .ok_or_else(|| "Choose a video before starting the wallpaper.".to_string())?;
+            wallpaper::validate_video_path(path)?;
+            config.wallpaper.enabled = true;
+            config.wallpaper.paused = false;
+        }
+        "pause" if config.wallpaper.enabled => config.wallpaper.paused = true,
+        "stop" => {
+            config.wallpaper.enabled = false;
+            config.wallpaper.paused = false;
+        }
+        "pause" => return Err("The wallpaper is not playing.".into()),
+        _ => return Err("Unknown wallpaper playback action.".into()),
+    }
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn set_wallpaper_restore_on_startup(
+    app: AppHandle,
+    restore_on_startup: bool,
+) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.wallpaper.restore_on_startup = restore_on_startup;
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn set_widget_enabled(app: AppHandle, id: String, enabled: bool) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    if let Some(widget) = config.widgets.iter_mut().find(|w| w.id == id) {
+        widget.enabled = enabled;
+    }
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
+    let kind = match kind.as_str() {
+        "clock" => WidgetKind::Clock,
+        "system" => WidgetKind::System,
+        "media" => WidgetKind::Media,
+        "weather" => WidgetKind::Weather,
+        "calendar" => WidgetKind::Calendar,
+        "launcher" => WidgetKind::Launcher,
+        "quick" => WidgetKind::Quick,
+        _ => return Err("Unknown widget kind".into()),
+    };
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let id = config::next_widget_id(&config, kind);
+    config.widgets.push(make_widget(kind, true, Some(id)));
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn remove_widget(app: AppHandle, id: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.widgets.retain(|w| w.id != id);
+    if let Some(window) = app.get_webview_window(&widget_label(&id)) {
+        window.close().ok();
+    }
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn set_performance_mode(app: AppHandle, mode: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.settings.performance_mode = match mode.as_str() {
+        "performance" => PerformanceMode::Performance,
+        "visual" => PerformanceMode::Visual,
+        "work" => PerformanceMode::Work,
+        "gaming" => PerformanceMode::Gaming,
+        "balanced" | _ => PerformanceMode::Balanced,
+    };
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn apply_preset(app: AppHandle, key: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let Some(preset) = config::preset(&key) else {
+        return Err("Unknown theme preset".into());
+    };
+    config::apply_theme_preset(&mut config, &preset);
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn save_layout(app: AppHandle, name: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let id = format!("layout-{}", config::timestamp_id());
+    let layout = Layout {
+        id: id.clone(),
+        name,
+        created_at: chrono::Local::now().to_rfc3339(),
+        widgets: config.widgets.clone(),
+    };
+    config.layouts.push(layout);
+    config.layouts.truncate(32);
+    config.active_layout = Some(id);
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn load_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let Some(layout) = config.layouts.iter().find(|l| l.id == id).cloned() else {
+        return Err("Layout not found".into());
+    };
+    for saved in layout.widgets {
+        if let Some(widget) = config.widgets.iter_mut().find(|w| w.id == saved.id) {
+            *widget = saved;
+        }
+    }
+    config.active_layout = Some(id);
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn delete_layout(app: AppHandle, id: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.layouts.retain(|layout| layout.id != id);
+    if config.active_layout.as_deref() == Some(&id) {
+        config.active_layout = None;
+    }
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn rename_layout(app: AppHandle, id: String, name: String) -> Result<AppConfig, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Layout name cannot be empty".into());
+    }
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let layout = config
+        .layouts
+        .iter_mut()
+        .find(|layout| layout.id == id)
+        .ok_or_else(|| "Layout not found".to_string())?;
+    layout.name = name.chars().take(40).collect();
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn update_layout(
+    app: AppHandle,
+    id: String,
+    widgets: Vec<WidgetInstance>,
+) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let layout = config
+        .layouts
+        .iter_mut()
+        .find(|layout| layout.id == id)
+        .ok_or_else(|| "Layout not found".to_string())?;
+    layout.widgets = widgets;
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn reset_layout(app: AppHandle) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config::reset_widget_geometry(&mut config);
+    save_config_inner(&app, config)
+}
+
+#[derive(Debug, Deserialize)]
+struct GeoApiResult {
+    name: Option<String>,
+    country: Option<String>,
+    admin1: Option<String>,
+    latitude: f64,
+    longitude: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct GeoApiResponse {
+    results: Option<Vec<GeoApiResult>>,
+}
+
+#[tauri::command]
+async fn search_location(query: String) -> Result<Vec<GeoResult>, String> {
+    let query = query.trim();
+    if query.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let url = format!(
+        "https://geocoding-api.open-meteo.com/v1/search?name={}&count=5&language=en&format=json",
+        query
+    );
+    let response: GeoApiResponse = reqwest::Client::new()
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Location search failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Location search failed: {e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("Could not decode location results: {e}"))?;
+    Ok(response
+        .results
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| GeoResult {
+            name: r.name.unwrap_or_default(),
+            country: r.country.unwrap_or_default(),
+            admin1: r.admin1,
+            latitude: r.latitude,
+            longitude: r.longitude,
+        })
+        .collect())
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenMeteoResponse {
+    current: OpenMeteoCurrent,
+    daily: OpenMeteoDaily,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenMeteoCurrent {
+    temperature_2m: f64,
+    apparent_temperature: f64,
+    relative_humidity_2m: u64,
+    weather_code: i64,
+    wind_speed_10m: f64,
+    is_day: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenMeteoDaily {
+    time: Vec<String>,
+    weather_code: Vec<i64>,
+    temperature_2m_max: Vec<f64>,
+    temperature_2m_min: Vec<f64>,
+    precipitation_probability_max: Vec<f64>,
+}
+
+fn weather_description(code: i64) -> &'static str {
+    match code {
+        0 => "Clear",
+        1 => "Mostly clear",
+        2 => "Partly cloudy",
+        3 => "Overcast",
+        45 | 48 => "Fog",
+        51..=57 => "Drizzle",
+        61..=67 => "Rain",
+        71..=77 => "Snow",
+        80..=82 => "Showers",
+        85..=86 => "Snow showers",
+        _ => "Thunderstorm",
+    }
+}
+
+#[tauri::command]
+async fn get_weather(
+    app: AppHandle,
+    widget_id: String,
+    force: bool,
+) -> Result<WeatherReport, String> {
+    let state = app.state::<AppState>();
+    let (latitude, longitude, name, units) = {
+        let config = state.config.lock().unwrap();
+        let widget = config
+            .widgets
+            .iter()
+            .find(|w| w.id == widget_id)
+            .ok_or_else(|| "Weather widget not found".to_string())?;
+        let location = widget
+            .settings
+            .get("location")
+            .and_then(|v| v.as_object())
+            .ok_or_else(|| "Choose a location for this weather widget".to_string())?;
+        let latitude = location
+            .get("latitude")
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| "Weather location is missing latitude".to_string())?;
+        let longitude = location
+            .get("longitude")
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| "Weather location is missing longitude".to_string())?;
+        let name = location
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Local")
+            .to_string();
+        let units = widget
+            .settings
+            .get("units")
+            .and_then(|v| v.as_str())
+            .unwrap_or("metric")
+            .to_string();
+        (latitude, longitude, name, units)
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if !force {
+        if let Some(cached) = state
+            .weather
+            .lock()
+            .unwrap()
+            .reports
+            .get(&widget_id)
+            .cloned()
+        {
+            if now.saturating_sub(cached.fetched_at) < 15 * 60 {
+                return Ok(cached);
+            }
+        }
+    }
+    let temperature_unit = if units == "imperial" {
+        "fahrenheit"
+    } else {
+        "celsius"
+    };
+    let wind_unit = if units == "imperial" { "mph" } else { "kmh" };
+    let url = format!(
+        "https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit={temperature_unit}&wind_speed_unit={wind_unit}&timezone=auto&forecast_days=4"
+    );
+    let data: OpenMeteoResponse = reqwest::Client::new()
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Weather request failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Weather provider returned an error: {e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("Could not decode weather data: {e}"))?;
+    let mut daily = Vec::new();
+    for index in 0..data.daily.time.len().min(4) {
+        daily.push(WeatherDay {
+            date: data.daily.time[index].clone(),
+            code: data.daily.weather_code.get(index).copied().unwrap_or(0),
+            description: weather_description(
+                data.daily.weather_code.get(index).copied().unwrap_or(0),
+            )
+            .to_string(),
+            min: data
+                .daily
+                .temperature_2m_min
+                .get(index)
+                .copied()
+                .unwrap_or(0.0),
+            max: data
+                .daily
+                .temperature_2m_max
+                .get(index)
+                .copied()
+                .unwrap_or(0.0),
+            precipitation: data
+                .daily
+                .precipitation_probability_max
+                .get(index)
+                .copied()
+                .unwrap_or(0.0),
+        });
+    }
+    let report = WeatherReport {
+        location: name,
+        units,
+        current: WeatherCurrent {
+            temperature: data.current.temperature_2m,
+            apparent: data.current.apparent_temperature,
+            humidity: data.current.relative_humidity_2m as f64,
+            wind: data.current.wind_speed_10m,
+            code: data.current.weather_code,
+            description: weather_description(data.current.weather_code).to_string(),
+            is_day: data.current.is_day != 0,
+        },
+        daily,
+        fetched_at: now,
+        stale: false,
+    };
+    state
+        .weather
+        .lock()
+        .unwrap()
+        .reports
+        .insert(widget_id, report.clone());
+    Ok(report)
+}
+
+#[tauri::command]
+fn get_app_info(app: AppHandle) -> AppInfo {
+    let build = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    }
+    .into();
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").into(),
+        config_path: config::config_path(&app).to_string_lossy().into_owned(),
+        log_path: config::log_path(&app).to_string_lossy().into_owned(),
+        build,
+    }
+}
+
+#[tauri::command]
+fn get_volume() -> VolumeInfo {
+    match endpoint_volume() {
+        Ok(volume) => volume,
+        Err(_) => VolumeInfo {
+            volume: 0.0,
+            muted: false,
+            available: false,
+        },
+    }
+}
+
+#[tauri::command]
+fn set_volume(volume: f64) -> Result<VolumeInfo, String> {
+    let level = volume.clamp(0.0, 1.0);
+    with_endpoint_volume(|endpoint| {
+        unsafe {
+            endpoint
+                .SetMasterVolumeLevelScalar(level as f32, std::ptr::null())
+                .map_err(|e| format!("Could not set Windows volume: {e}"))?;
+        }
+        read_endpoint_volume(endpoint)
+    })
+}
+
+#[tauri::command]
+fn set_muted(muted: bool) -> Result<VolumeInfo, String> {
+    with_endpoint_volume(|endpoint| {
+        unsafe {
+            endpoint
+                .SetMute(muted, std::ptr::null())
+                .map_err(|e| format!("Could not change Windows mute state: {e}"))?;
+        }
+        read_endpoint_volume(endpoint)
+    })
+}
+
+struct ComApartment(bool);
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+
+fn with_endpoint_volume<T>(
+    operation: impl FnOnce(&IAudioEndpointVolume) -> Result<T, String>,
+) -> Result<T, String> {
+    let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
+    let uninitialize = match initialized {
+        Ok(()) => true,
+        Err(error) if error.code() == RPC_E_CHANGED_MODE => false,
+        Err(error) => return Err(format!("Could not initialize Windows audio: {error}")),
+    };
+    let _apartment = ComApartment(uninitialize);
+    let endpoint = unsafe {
+        let enumerator: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                .map_err(|e| format!("Could not access Windows audio devices: {e}"))?;
+        let device = enumerator
+            .GetDefaultAudioEndpoint(eRender, eConsole)
+            .map_err(|e| format!("Could not find the default output device: {e}"))?;
+        let endpoint: IAudioEndpointVolume = device
+            .Activate(CLSCTX_ALL, None)
+            .map_err(|e| format!("Could not activate the volume endpoint: {e}"))?;
+        endpoint
+    };
+    operation(&endpoint)
+}
+
+fn endpoint_volume() -> Result<VolumeInfo, String> {
+    with_endpoint_volume(read_endpoint_volume)
+}
+
+fn read_endpoint_volume(endpoint: &IAudioEndpointVolume) -> Result<VolumeInfo, String> {
+    let volume = unsafe { endpoint.GetMasterVolumeLevelScalar() }
+        .map_err(|e| format!("Could not read Windows volume: {e}"))?
+        .clamp(0.0, 1.0);
+    let muted = unsafe { endpoint.GetMute() }
+        .map_err(|e| format!("Could not read Windows mute state: {e}"))?
+        .as_bool();
+    Ok(VolumeInfo {
+        volume: volume as f64,
+        muted,
+        available: true,
+    })
+}
+
+#[tauri::command]
+fn get_brightness() -> BrightnessInfo {
+    if let Ok(wmi) = WMIConnection::with_namespace_path("ROOT\\WMI") {
+        #[derive(Debug, serde::Deserialize)]
+        #[allow(non_snake_case)]
+        struct Brightness {
+            #[serde(rename = "CurrentBrightness", default)]
+            CurrentBrightness: Option<u32>,
+        }
+        if let Ok(rows) =
+            wmi.raw_query::<Brightness>("SELECT CurrentBrightness FROM WmiMonitorBrightness")
+        {
+            if let Some(value) = rows.into_iter().filter_map(|r| r.CurrentBrightness).next() {
+                return BrightnessInfo {
+                    brightness: (value as f64).clamp(0.0, 100.0),
+                    available: true,
+                };
+            }
+        }
+    }
+    if let Some(brightness) = ddc_brightness() {
+        return BrightnessInfo {
+            brightness,
+            available: true,
+        };
+    }
+    BrightnessInfo {
+        brightness: 0.0,
+        available: false,
+    }
+}
+
+#[tauri::command]
+fn set_brightness(requested: f64) -> Result<BrightnessInfo, String> {
+    let brightness = requested.clamp(0.0, 100.0).round() as u32;
+    if matches!(set_wmi_brightness(brightness), Ok(true)) || set_ddc_brightness(brightness) {
+        return Ok(get_brightness());
+    }
+    Err(
+        "Windows could not change brightness through WMI or DDC/CI. Check that the display supports software brightness control."
+            .into(),
+    )
+}
+
+fn set_wmi_brightness(brightness: u32) -> Result<bool, String> {
+    let wmi = WMIConnection::with_namespace_path("ROOT\\WMI")
+        .map_err(|e| format!("Could not access display brightness: {e}"))?;
+    #[derive(Debug, serde::Deserialize)]
+    #[allow(non_snake_case)]
+    struct BrightnessMethods {
+        #[serde(rename = "__PATH", default)]
+        Path: Option<String>,
+    }
+    let rows: Vec<BrightnessMethods> =
+        wmi.raw_query("SELECT * FROM WmiMonitorBrightnessMethods")
+            .map_err(|e| format!("Could not query brightness controls: {e}"))?;
+    let paths: Vec<String> = rows.into_iter().filter_map(|row| row.Path).collect();
+    if paths.is_empty() {
+        return Ok(false);
+    }
+    let mut changed = false;
+    for path in paths {
+        let method = wmi
+            .get_object("WmiMonitorBrightnessMethods")
+            .map_err(|e| format!("Could not prepare brightness command: {e}"))?
+            .get_method("WmiSetBrightness")
+            .map_err(|e| format!("Could not prepare brightness command: {e}"))?
+            .ok_or_else(|| "Windows does not expose WmiSetBrightness.".to_string())?;
+        let params = method
+            .spawn_instance()
+            .map_err(|e| format!("Could not prepare brightness command: {e}"))?;
+        params
+            .put_property("Timeout", 1u32)
+            .map_err(|e| e.to_string())?;
+        params
+            .put_property("Brightness", brightness)
+            .map_err(|e| e.to_string())?;
+        if wmi
+            .exec_method(path, "WmiSetBrightness", Some(&params))
+            .is_ok()
+        {
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
+fn physical_monitors() -> Vec<PHYSICAL_MONITOR> {
+    unsafe extern "system" fn callback(
+        handle: HMONITOR,
+        _hdc: HDC,
+        _rect: *mut RECT,
+        lparam: LPARAM,
+    ) -> BOOL {
+        let output = unsafe { &mut *(lparam.0 as *mut Vec<PHYSICAL_MONITOR>) };
+        let mut count = 0;
+        if unsafe { GetNumberOfPhysicalMonitorsFromHMONITOR(handle, &mut count) }.is_err() {
+            return BOOL(1);
+        }
+        let mut monitors = vec![PHYSICAL_MONITOR::default(); count as usize];
+        if unsafe { GetPhysicalMonitorsFromHMONITOR(handle, &mut monitors) }.is_ok() {
+            output.extend(monitors);
+        }
+        BOOL(1)
+    }
+
+    unsafe {
+        let mut monitors = Vec::new();
+        let output = &mut monitors as *mut Vec<PHYSICAL_MONITOR>;
+        let _ = EnumDisplayMonitors(None, None, Some(callback), LPARAM(output as isize));
+        monitors
+    }
+}
+
+fn ddc_brightness() -> Option<f64> {
+    let monitors = physical_monitors();
+    let mut brightness = None;
+    unsafe {
+        for monitor in &monitors {
+            let mut minimum = 0;
+            let mut current = 0;
+            let mut maximum = 0;
+            if GetMonitorBrightness(
+                monitor.hPhysicalMonitor,
+                &mut minimum,
+                &mut current,
+                &mut maximum,
+            ) != 0
+                && maximum > minimum
+            {
+                brightness = Some(
+                    ((current.saturating_sub(minimum)) as f64 * 100.0 / (maximum - minimum) as f64)
+                        .clamp(0.0, 100.0),
+                );
+                break;
+            }
+        }
+        if !monitors.is_empty() {
+            let _ = DestroyPhysicalMonitors(&monitors);
+        }
+    }
+    brightness
+}
+
+fn set_ddc_brightness(requested: u32) -> bool {
+    let monitors = physical_monitors();
+    let mut changed = false;
+    unsafe {
+        for monitor in &monitors {
+            let mut minimum = 0;
+            let mut current = 0;
+            let mut maximum = 0;
+            if GetMonitorBrightness(
+                monitor.hPhysicalMonitor,
+                &mut minimum,
+                &mut current,
+                &mut maximum,
+            ) != 0
+                && maximum > minimum
+            {
+                let target = minimum
+                    + ((maximum - minimum) as f64 * requested as f64 / 100.0).round() as u32;
+                changed |= SetMonitorBrightness(monitor.hPhysicalMonitor, target) != 0;
+            }
+        }
+        if !monitors.is_empty() {
+            let _ = DestroyPhysicalMonitors(&monitors);
+        }
+    }
+    changed
+}
+
+#[tauri::command]
+fn open_windows_settings(_page: String) -> Result<(), String> {
+    let uri = match _page.as_str() {
+        "network" => "ms-settings:network",
+        "bluetooth" => "ms-settings:bluetooth",
+        "power" => "ms-settings:powersleep",
+        "display" => "ms-settings:display",
+        "sound" => "ms-settings:sound",
+        "battery" => "ms-settings:batterysaver",
+        _ => "ms-settings:",
+    };
+    apps::open_uri(uri)
+}
+
+fn monitors_native() -> Vec<MonitorInfo> {
+    unsafe {
+        let mut list: Vec<MonitorInfo> = Vec::new();
+        unsafe extern "system" fn callback(
+            handle: HMONITOR,
+            _hdc: HDC,
+            _rect: *mut RECT,
+            lparam: LPARAM,
+        ) -> BOOL {
+            let output = lparam.0 as *mut Vec<MonitorInfo>;
+            let mut info = MONITORINFOEXW::default();
+            info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+            if GetMonitorInfoW(handle, &mut info.monitorInfo as *mut MONITORINFO).as_bool() {
+                let rect = info.monitorInfo.rcMonitor;
+                let is_primary = info.monitorInfo.dwFlags & 1 != 0;
+                let name = String::from_utf16_lossy(&info.szDevice)
+                    .trim_matches('\0')
+                    .to_string();
+                (*output).push(MonitorInfo {
+                    index: (*output).len(),
+                    name,
+                    x: rect.left,
+                    y: rect.top,
+                    width: (rect.right - rect.left) as u32,
+                    height: (rect.bottom - rect.top) as u32,
+                    scale_factor: 1.0,
+                    is_primary,
+                });
+            }
+            BOOL(1)
+        }
+        let ptr = &mut list as *mut Vec<MonitorInfo>;
+        let _ = EnumDisplayMonitors(None, None, Some(callback), LPARAM(ptr as isize));
+        for monitor in &mut list {
+            monitor.scale_factor = if monitor.is_primary { 1.0 } else { 1.0 };
+        }
+        if let Some(primary) = list.iter().position(|m| m.is_primary) {
+            list.swap(0, primary);
+            for (index, monitor) in list.iter_mut().enumerate() {
+                monitor.index = index;
+            }
+        }
+        list
+    }
+}
+
+fn monitor_containing(x: i32, y: i32, monitors: &[MonitorInfo]) -> Option<usize> {
+    monitors
+        .iter()
+        .position(|m| x >= m.x && x < m.x + m.width as i32 && y >= m.y && y < m.y + m.height as i32)
+}
+
+fn build_tray(app: &AppHandle) -> Result<(), String> {
+    let open = MenuItem::with_id(app, "open", "Open Lucent", true, None::<&str>)
+        .map_err(|e| e.to_string())?;
+    let quit =
+        MenuItem::with_id(app, "quit", "Quit", true, None::<&str>).map_err(|e| e.to_string())?;
+    let menu = Menu::with_items(app, &[&open, &quit]).map_err(|e| e.to_string())?;
+    let mut builder = TrayIconBuilder::with_id("lucent-tray")
+        .menu(&menu)
+        .tooltip("Lucent");
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => {
+                let _ = main_window(app);
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .build(app)
+        .map_err(|e| format!("Could not create tray icon: {e}"))?;
+    Ok(())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let _ = main_window(app);
+        }))
+        .setup(|app| {
+            diag::init(app.handle());
+            let mut config = config::load(app.handle());
+            if config.wallpaper.enabled && !config.wallpaper.restore_on_startup {
+                config.wallpaper.enabled = false;
+                config.wallpaper.paused = false;
+                config::save(app.handle(), &config).map_err(std::io::Error::other)?;
+            }
+            if config.wallpaper.enabled {
+                if let Some(path) = config.wallpaper.video_path.as_deref() {
+                    if let Err(error) = wallpaper::validate_video_path(path) {
+                        config.wallpaper.enabled = false;
+                        config.wallpaper.paused = false;
+                        config::save(app.handle(), &config).map_err(std::io::Error::other)?;
+                        crate::diag::log(
+                            app.handle(),
+                            &format!("saved wallpaper is unavailable: {error}"),
+                        );
+                    }
+                }
+            }
+            let metrics = MetricsService::new(app.handle().clone(), monitor::interval_for(&config));
+            let media = MediaService::new(app.handle().clone());
+            media.set_enabled(
+                config
+                    .widgets
+                    .iter()
+                    .any(|w| w.enabled && w.kind == WidgetKind::Media),
+            );
+            media.start();
+            metrics.start();
+            app.manage(AppState {
+                config: Mutex::new(config),
+                metrics,
+                media,
+                apps: AppsService::new(),
+                weather: Mutex::new(WeatherCache::default()),
+            });
+            let _ = main_window(app.handle());
+            let _ = sync_widget_windows(app.handle(), None, false);
+            if let Err(error) = wallpaper::sync(app.handle()) {
+                crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
+            }
+            wallpaper::start_recovery(app.handle().clone()).map_err(std::io::Error::other)?;
+            let _ = build_tray(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_config,
+            save_config,
+            reset_config,
+            open_main_window,
+            hide_main_window,
+            quit_app,
+            get_monitors,
+            get_metrics,
+            subscribe_metrics,
+            get_media,
+            media_action,
+            list_apps,
+            launch_app,
+            set_start_with_windows,
+            get_start_with_windows,
+            persist_widget_bounds,
+            open_widget_settings,
+            set_wallpaper,
+            set_wallpaper_playback,
+            set_wallpaper_restore_on_startup,
+            set_widget_enabled,
+            add_widget,
+            remove_widget,
+            set_performance_mode,
+            apply_preset,
+            save_layout,
+            load_layout,
+            delete_layout,
+            rename_layout,
+            update_layout,
+            reset_layout,
+            search_location,
+            get_weather,
+            get_app_info,
+            get_volume,
+            set_volume,
+            set_muted,
+            get_brightness,
+            set_brightness,
+            open_windows_settings
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    let state = window.app_handle().state::<AppState>();
+                    let run_in_background = state.config.lock().unwrap().settings.run_in_background;
+                    if run_in_background {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Lucent")
+        .run(|app, event| {
+            if let RunEvent::ExitRequested { api, .. } = event {
+                let state = app.state::<AppState>();
+                let confirm = state.config.lock().unwrap().settings.confirm_quit;
+                if confirm {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
