@@ -250,6 +250,7 @@ export const fallbackConfig: AppConfig = {
     runInBackground: true,
     showTrayIcon: true,
     animations: true,
+    dockEnabled: false,
     performanceMode: "balanced",
     batteryFriendly: false,
     confirmQuit: false,

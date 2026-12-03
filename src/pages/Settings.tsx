@@ -286,12 +286,24 @@ export function SettingsPage() {
               <SettingRow
                 icon={<Sparkles size={14} />}
                 title="Interface motion"
-                description="Framer Motion transitions on dashboard; CSS transitions in widgets."
+                description="Controls Lucent's dock, loading and window animations."
                 control={
                   <Toggle
                     checked={config.settings.animations}
                     onChange={(v) => update((draft) => { draft.settings.animations = v; })}
                     label="Animations"
+                  />
+                }
+              />
+              <SettingRow
+                icon={<Monitor size={14} />}
+                title="macOS-style desktop dock"
+                description="Show an animated Lucent dock above the Windows taskbar. Pin apps in the Launcher widget."
+                control={
+                  <Toggle
+                    checked={config.settings.dockEnabled}
+                    onChange={(v) => update((draft) => { draft.settings.dockEnabled = v; })}
+                    label="Desktop dock"
                   />
                 }
               />

@@ -393,7 +393,7 @@ export function AppearancePage() {
               <div className="mt-2">
                 <SettingRow
                   title="Interface motion"
-                  description="Disable for a strictly static dashboard and widgets."
+                  description="Controls page, dock, loading and window transitions. Performance mode also reduces motion."
                   control={
                     <Toggle
                       checked={config.settings.animations}

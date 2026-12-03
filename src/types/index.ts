@@ -40,6 +40,7 @@ export interface SettingsConfig {
   runInBackground: boolean;
   showTrayIcon: boolean;
   animations: boolean;
+  dockEnabled: boolean;
   performanceMode: PerformanceMode;
   batteryFriendly: boolean;
   confirmQuit: boolean;

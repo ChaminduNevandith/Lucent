@@ -37,6 +37,8 @@ export default function App() {
   const page = useUiStore((s) => s.page);
   const setPage = useUiStore((s) => s.setPage);
   const openDrawer = useUiStore((s) => s.openWidgetDrawer);
+  const animationsEnabled =
+    config.settings.animations && config.settings.performanceMode !== "performance";
   useThemeEffect(config);
   const Page = pages[page];
 
@@ -93,9 +95,9 @@ export default function App() {
     return (
       <div className="main-canvas flex h-full w-full flex-col items-center justify-center gap-4">
         <motion.div
-          initial={{ opacity: 0, scale: 0.94 }}
+          initial={animationsEnabled ? { opacity: 0, scale: 0.94 } : false}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: animationsEnabled ? 0.5 : 0 }}
           className="flex flex-col items-center"
         >
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.03]">
@@ -104,8 +106,14 @@ export default function App() {
           <p className="mt-5 font-display text-[15px] tracking-[0.14em] text-[var(--text-primary)]/80">
             LUCENT
           </p>
-          <div className="mt-3 h-[2px] w-24 overflow-hidden rounded-full bg-white/[0.06]">
-            <div className="h-full w-1/2 animate-shimmer rounded-full bg-accent/60" />
+          <div className="mt-3 flex h-4 items-center gap-1.5" role="status" aria-label="Loading Lucent">
+            {[0, 1, 2].map((dot) => (
+              <span
+                key={dot}
+                className="loading-dot"
+                style={{ animationDelay: `${dot * 140}ms` }}
+              />
+            ))}
           </div>
         </motion.div>
       </div>
@@ -122,10 +130,14 @@ export default function App() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={page}
-                initial={{ opacity: 0, y: 7 }}
+                initial={animationsEnabled ? { opacity: 0, y: 7 } : false}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                exit={animationsEnabled ? { opacity: 0, y: -4 } : undefined}
+                transition={
+                  animationsEnabled
+                    ? { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0 }
+                }
               >
                 <Page />
               </motion.div>

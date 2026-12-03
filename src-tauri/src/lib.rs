@@ -90,6 +90,76 @@ fn widget_label(id: &str) -> String {
     format!("widget-{}", safe.trim_matches('-'))
 }
 
+const DOCK_WINDOW_WIDTH: u32 = 720;
+const DOCK_WINDOW_HEIGHT: u32 = 140;
+
+fn sync_dock_window(app: &AppHandle) -> Result<(), String> {
+    let enabled = app
+        .state::<AppState>()
+        .config
+        .lock()
+        .unwrap()
+        .settings
+        .dock_enabled;
+    if !enabled {
+        if let Some(window) = app.get_webview_window("dock") {
+            window
+                .close()
+                .map_err(|error| format!("Could not close the desktop dock: {error}"))?;
+        }
+        return Ok(());
+    }
+
+    let monitors = get_monitors();
+    let monitor = monitors
+        .iter()
+        .find(|monitor| monitor.is_primary)
+        .or_else(|| monitors.first())
+        .ok_or_else(|| "Windows did not report any displays for the dock.".to_string())?;
+    let width = DOCK_WINDOW_WIDTH.min(monitor.width);
+    let x = monitor.x + ((monitor.width - width) / 2) as i32;
+    let y = monitor.y + (monitor.height as i32 - DOCK_WINDOW_HEIGHT as i32 - 20).max(0);
+
+    let window = if let Some(window) = app.get_webview_window("dock") {
+        window
+            .set_size(tauri::Size::Logical(tauri::LogicalSize {
+                width: width as f64,
+                height: DOCK_WINDOW_HEIGHT as f64,
+            }))
+            .map_err(|error| format!("Could not size the desktop dock: {error}"))?;
+        window
+            .set_position(tauri::Position::Logical(tauri::LogicalPosition {
+                x: x as f64,
+                y: y as f64,
+            }))
+            .map_err(|error| format!("Could not position the desktop dock: {error}"))?;
+        window
+    } else {
+        WebviewWindowBuilder::new(
+            app,
+            "dock",
+            WebviewUrl::App("index.html?window=dock".into()),
+        )
+        .title("Lucent Dock")
+        .inner_size(width as f64, DOCK_WINDOW_HEIGHT as f64)
+        .position(x as f64, y as f64)
+        .decorations(false)
+        .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .resizable(false)
+        .focusable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .build()
+        .map_err(|error| format!("Could not create the desktop dock: {error}"))?
+    };
+
+    window
+        .show()
+        .map_err(|error| format!("Could not show the desktop dock: {error}"))
+}
+
 fn widget_geometry_changed(widget: &WidgetInstance, previous: Option<&AppConfig>) -> bool {
     let Some(previous) = previous else {
         return true;
@@ -240,12 +310,14 @@ fn save_config_inner(app: &AppHandle, mut config: AppConfig) -> Result<AppConfig
     *app.state::<AppState>().config.lock().unwrap() = config.clone();
     refresh_runtime(app);
     sync_widget_windows(app, Some(&previous), false)?;
+    let dock_sync = sync_dock_window(app);
     let wallpaper_sync = if wallpaper_changed {
         wallpaper::sync(app)
     } else {
         Ok(())
     };
     let _ = app.emit("config-changed", &config);
+    dock_sync?;
     wallpaper_sync?;
     Ok(config)
 }
@@ -274,6 +346,7 @@ fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
     *app.state::<AppState>().config.lock().unwrap() = config.clone();
     refresh_runtime(&app);
     sync_widget_windows(&app, Some(&previous), true)?;
+    sync_dock_window(&app)?;
     wallpaper::sync(&app)?;
     let _ = app.emit("config-changed", &config);
     Ok(config)
@@ -1230,6 +1303,9 @@ pub fn run() {
             });
             let _ = main_window(app.handle());
             let _ = sync_widget_windows(app.handle(), None, false);
+            if let Err(error) = sync_dock_window(app.handle()) {
+                crate::diag::log(app.handle(), &format!("desktop dock startup failed: {error}"));
+            }
             if let Err(error) = wallpaper::sync(app.handle()) {
                 crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
             }
