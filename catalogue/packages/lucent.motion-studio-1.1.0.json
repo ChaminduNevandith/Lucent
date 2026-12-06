@@ -1,0 +1,160 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.motion-studio",
+    "name": "Motion Studio",
+    "description": "A tuned open and close curve for windows and flyouts, with a reduce-motion switch.",
+    "version": "1.1.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "window-animation",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "system:registry-hkcu"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": null,
+        "options": [
+          {
+            "value": "smooth",
+            "label": "Smooth"
+          },
+          {
+            "value": "snappy",
+            "label": "Snappy"
+          },
+          {
+            "value": "soft",
+            "label": "Soft"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "curve",
+        "label": "Curve",
+        "type": "select",
+        "default": "smooth"
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": 80,
+        "max": 800,
+        "step": 10,
+        "placeholder": null,
+        "key": "duration",
+        "label": "Duration (ms)",
+        "type": "number",
+        "default": 220
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "reduceMotion",
+        "label": "Reduce motion",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "description": "Writes the per-user MinAnimate preference.",
+        "options": [
+          {
+            "value": "1",
+            "label": "Animate"
+          },
+          {
+            "value": "0",
+            "label": "No animation"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "minAnimate",
+        "label": "Window minimise/maximise animation",
+        "type": "select",
+        "default": "1"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Motion Studio"
+        },
+        {
+          "type": "text",
+          "value": "A tuned open/close curve for windows and flyouts."
+        },
+        {
+          "type": "badge",
+          "label": "Window animation"
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "text",
+          "label": "Curve",
+          "value": "cubic-bezier(0.22, 1, 0.36, 1)"
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": false,
+      "registry": [
+        {
+          "key": "Control Panel\\Desktop\\WindowMetrics",
+          "value": "MinAnimate",
+          "kind": "string",
+          "configKey": "minAnimate",
+          "description": "Turns the minimise and maximise animation on or off."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Motion curve",
+        "accent": "#c9a7ff"
+      }
+    ],
+    "changelog": "Adds a reversible Windows effect for the minimise/maximise animation, written to HKCU.",
+    "tags": [
+      "animation",
+      "motion",
+      "windows"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Motion Studio\"\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"A tuned open/close curve for windows and flyouts.\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"Window animation\"\n    },\n    {\n      \"type\": \"divider\"\n    },\n    {\n      \"type\": \"text\",\n      \"label\": \"Curve\",\n      \"value\": \"cubic-bezier(0.22, 1, 0.36, 1)\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

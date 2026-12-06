@@ -19,9 +19,19 @@ export const navItems: NavItem[] = [
     description: "Compose the surfaces you use",
   },
   {
+    id: "marketplace",
+    label: "Marketplace",
+    description: "Install independent customization modules",
+  },
+  {
     id: "appearance",
     label: "Appearance",
     description: "Material, color and type",
+  },
+  {
+    id: "windows",
+    label: "Windows",
+    description: "Taskbar, effects and shell",
   },
   {
     id: "wallpaper",
@@ -43,7 +53,9 @@ export const navItems: NavItem[] = [
 export const pageMeta: Record<PageId, { title: string; eyebrow: string }> = {
   dashboard: { title: "Control center", eyebrow: "Overview" },
   widgets: { title: "Widget library", eyebrow: "Compose" },
+  marketplace: { title: "Marketplace", eyebrow: "Modules" },
   appearance: { title: "Appearance", eyebrow: "Design system" },
+  windows: { title: "Windows shell", eyebrow: "System" },
   wallpaper: { title: "Live Wallpaper Engine", eyebrow: "Desktop" },
   layouts: { title: "Layouts", eyebrow: "Workspaces" },
   settings: { title: "System", eyebrow: "Application" },

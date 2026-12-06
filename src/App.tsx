@@ -6,6 +6,7 @@ import type { PageId } from "./types";
 import { useConfigStore } from "./stores/config";
 import { useUiStore } from "./stores/ui";
 import { isTauri, on } from "./lib/tauri";
+import { motionEnabled, motionSeconds } from "./lib/motion";
 import { useThemeEffect } from "./hooks/useTheme";
 import { Sidebar } from "./components/layout/Sidebar";
 import { TopBar } from "./components/layout/TopBar";
@@ -14,7 +15,9 @@ import { Logo } from "./components/ui/Logo";
 import { WidgetConfigurator } from "./components/widgets/WidgetConfigurator";
 import { DashboardPage } from "./pages/Dashboard";
 import { WidgetsPage } from "./pages/Widgets";
+import { MarketplacePage } from "./pages/Marketplace";
 import { AppearancePage } from "./pages/Appearance";
+import { WindowsPage } from "./pages/Windows";
 import { WallpaperPage } from "./pages/Wallpaper";
 import { LayoutsPage } from "./pages/Layouts";
 import { SettingsPage } from "./pages/Settings";
@@ -22,13 +25,24 @@ import { SettingsPage } from "./pages/Settings";
 const pages: Record<PageId, ComponentType> = {
   dashboard: DashboardPage,
   widgets: WidgetsPage,
+  marketplace: MarketplacePage,
   appearance: AppearancePage,
+  windows: WindowsPage,
   wallpaper: WallpaperPage,
   layouts: LayoutsPage,
   settings: SettingsPage,
 };
 
-const validPages: PageId[] = ["dashboard", "widgets", "appearance", "wallpaper", "layouts", "settings"];
+const validPages: PageId[] = [
+  "dashboard",
+  "widgets",
+  "marketplace",
+  "appearance",
+  "windows",
+  "wallpaper",
+  "layouts",
+  "settings",
+];
 
 export default function App() {
   const config = useConfigStore((s) => s.config);
@@ -37,8 +51,7 @@ export default function App() {
   const page = useUiStore((s) => s.page);
   const setPage = useUiStore((s) => s.setPage);
   const openDrawer = useUiStore((s) => s.openWidgetDrawer);
-  const animationsEnabled =
-    config.settings.animations && config.settings.performanceMode !== "performance";
+  const animationsEnabled = motionEnabled(config);
   useThemeEffect(config);
   const Page = pages[page];
 
@@ -72,7 +85,7 @@ export default function App() {
     const handler = (event: KeyboardEvent) => {
       if (!event.ctrlKey) return;
       const index = Number(event.key);
-      if (index >= 1 && index <= 6) {
+      if (index >= 1 && index <= 8) {
         event.preventDefault();
         setPage(validPages[index - 1]);
       }
@@ -97,7 +110,7 @@ export default function App() {
         <motion.div
           initial={animationsEnabled ? { opacity: 0, scale: 0.94 } : false}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: animationsEnabled ? 0.5 : 0 }}
+          transition={{ duration: motionSeconds(0.5, config) }}
           className="flex flex-col items-center"
         >
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.03]">
@@ -135,7 +148,7 @@ export default function App() {
                 exit={animationsEnabled ? { opacity: 0, y: -4 } : undefined}
                 transition={
                   animationsEnabled
-                    ? { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+                    ? { duration: motionSeconds(0.18, config), ease: [0.22, 1, 0.36, 1] }
                     : { duration: 0 }
                 }
               >

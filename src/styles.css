@@ -153,7 +153,8 @@ html.dock-mode #root {
   border-radius: 14px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.045));
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background 160ms ease;
+  transition: transform calc(180ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.2, 1),
+    background calc(160ms * var(--motion-scale, 1)) ease;
 }
 
 .dock-icon:hover,
@@ -162,7 +163,7 @@ html.dock-mode #root {
 }
 
 .dock-icon-launching {
-  animation: dock-launch-bounce 520ms ease-in-out;
+  animation: dock-launch-bounce calc(520ms * var(--motion-scale, 1)) ease-in-out;
 }
 
 @keyframes dock-launch-bounce {
@@ -205,7 +206,8 @@ html.dock-mode #root {
   border-radius: 13px;
   color: rgba(255, 255, 255, 0.72);
   font-size: 11px;
-  transition: background 160ms ease, border-color 160ms ease;
+  transition: background calc(160ms * var(--motion-scale, 1)) ease,
+    border-color calc(160ms * var(--motion-scale, 1)) ease;
 }
 
 .dock-add:hover {
@@ -243,7 +245,7 @@ html.dock-mode #root {
   height: 5px;
   border-radius: 50%;
   background: rgb(var(--accent));
-  animation: lucent-loading-dot 900ms ease-in-out infinite;
+  animation: lucent-loading-dot calc(900ms * var(--motion-scale, 1)) ease-in-out infinite;
 }
 
 @keyframes lucent-loading-dot {
@@ -252,7 +254,8 @@ html.dock-mode #root {
 }
 
 html[data-animations="on"] #root {
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity calc(160ms * var(--motion-scale, 1)) ease,
+    transform calc(160ms * var(--motion-scale, 1)) ease;
 }
 
 html[data-animations="on"].window-leaving #root {
@@ -513,7 +516,7 @@ input[type="range"]::-webkit-slider-thumb {
   background: #f7faf5;
   border: 2px solid rgb(var(--accent));
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-  transition: transform 120ms ease;
+  transition: transform calc(120ms * var(--motion-scale, 1)) ease;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover {
@@ -537,7 +540,7 @@ input[type="color"]::-webkit-color-swatch {
 /* Widget drag affordance */
 .widget-shell .widget-grip {
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity calc(180ms * var(--motion-scale, 1)) ease;
 }
 .widget-shell:hover .widget-grip {
   opacity: 1;

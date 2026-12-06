@@ -1,0 +1,112 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.start-pinboard",
+    "name": "Start Pinboard",
+    "description": "Keep the apps you actually open close at hand with a focused Start menu list.",
+    "version": "1.0.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "start-menu",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "read:apps"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": null,
+        "options": [],
+        "min": 4,
+        "max": 60,
+        "step": 1,
+        "placeholder": null,
+        "key": "maxApps",
+        "label": "Maximum apps",
+        "type": "number",
+        "default": 16
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "showGroups",
+        "label": "Group apps",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "accent",
+        "label": "Accent",
+        "type": "color",
+        "default": "#B6F09C"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Start Pinboard"
+        },
+        {
+          "type": "text",
+          "value": "Pin the apps you actually open."
+        },
+        {
+          "type": "list",
+          "label": "Installed apps",
+          "source": "system.apps"
+        },
+        {
+          "type": "badge",
+          "label": "Start menu"
+        }
+      ]
+    },
+    "native": null,
+    "effects": null,
+    "screenshots": [
+      {
+        "title": "Start menu list",
+        "accent": "#B6F09C"
+      }
+    ],
+    "changelog": "First release: app list, grouping and a configurable limit.",
+    "tags": [
+      "start",
+      "apps",
+      "launcher"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Start Pinboard\"\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"Pin the apps you actually open.\"\n    },\n    {\n      \"type\": \"list\",\n      \"label\": \"Installed apps\",\n      \"source\": \"system.apps\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"Start menu\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

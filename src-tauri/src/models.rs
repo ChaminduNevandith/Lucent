@@ -175,6 +175,8 @@ pub struct SettingsConfig {
     pub run_in_background: bool,
     pub show_tray_icon: bool,
     pub animations: bool,
+    pub motion_preset: String,
+    pub motion_speed: f64,
     pub dock_enabled: bool,
     pub performance_mode: PerformanceMode,
     pub battery_friendly: bool,
@@ -184,11 +186,13 @@ pub struct SettingsConfig {
 impl Default for SettingsConfig {
     fn default() -> Self {
         Self {
-            start_with_windows: false,
+            start_with_windows: true,
             start_minimized: false,
             run_in_background: true,
             show_tray_icon: true,
             animations: true,
+            motion_preset: "smooth".into(),
+            motion_speed: 1.0,
             dock_enabled: false,
             performance_mode: PerformanceMode::Balanced,
             battery_friendly: false,

@@ -8,8 +8,9 @@ use windows::core::{w, BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongW, GetWindowRect,
-    SendMessageTimeoutW, SetParent, SetWindowLongW, SetWindowPos, GWL_STYLE, SMTO_NORMAL,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, WS_CHILD, WS_POPUP,
+    SendMessageTimeoutW, SetParent, SetWindowLongW, SetWindowPos, GWL_STYLE, HWND_BOTTOM,
+    SMTO_NORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    WS_CHILD, WS_POPUP,
 };
 
 use crate::models::MonitorInfo;
@@ -60,7 +61,24 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
     if monitors.is_empty() {
         return Err("Windows did not report any displays.".into());
     }
-    let host = find_wallpaper_host()?;
+    let (host, use_progman_fallback) = find_wallpaper_host()?;
+    if use_progman_fallback {
+        let mut host_rect = RECT::default();
+        unsafe {
+            GetWindowRect(host, &mut host_rect)
+                .map_err(|error| format!("Could not read the Windows desktop bounds: {error}"))?;
+        }
+        if monitors.iter().any(|monitor| {
+            monitor.x < host_rect.left
+                || monitor.y < host_rect.top
+                || monitor.x + monitor.width as i32 > host_rect.right
+                || monitor.y + monitor.height as i32 > host_rect.bottom
+        }) {
+            return Err(
+                "Windows did not provide a wallpaper layer spanning all connected displays.".into(),
+            );
+        }
+    }
     let mut active_labels = HashSet::new();
 
     for monitor in &monitors {
@@ -71,7 +89,7 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
         } else {
             create_wallpaper_window(app, &label, monitor)?
         };
-        attach_to_desktop(&window, host, monitor)?;
+        attach_to_desktop(&window, host, monitor, use_progman_fallback)?;
     }
 
     close_wallpaper_windows(app, &active_labels)
@@ -154,6 +172,7 @@ fn attach_to_desktop(
     window: &WebviewWindow,
     host: HWND,
     monitor: &MonitorInfo,
+    use_progman_fallback: bool,
 ) -> Result<(), String> {
     let hwnd = HWND(
         window
@@ -184,7 +203,7 @@ fn attach_to_desktop(
         unsafe {
             SetWindowPos(
                 hwnd,
-                None,
+                use_progman_fallback.then_some(HWND_BOTTOM),
                 0,
                 0,
                 0,
@@ -216,7 +235,7 @@ fn attach_to_desktop(
     unsafe {
         SetWindowPos(
             hwnd,
-            None,
+            use_progman_fallback.then_some(HWND_BOTTOM),
             monitor.x - host_rect.left,
             monitor.y - host_rect.top,
             monitor.width as i32,
@@ -228,19 +247,25 @@ fn attach_to_desktop(
     Ok(())
 }
 
-fn find_wallpaper_host() -> Result<HWND, String> {
+fn find_wallpaper_host() -> Result<(HWND, bool), String> {
     let program_manager = unsafe {
         FindWindowW(w!("Progman"), PCWSTR::null())
             .map_err(|error| format!("Could not locate the Windows desktop: {error}"))?
     };
     request_workerw(program_manager, WPARAM(0), LPARAM(0));
     if let Some(host) = find_existing_workerw() {
-        return Ok(host);
+        return Ok((host, false));
     }
 
     request_workerw(program_manager, WPARAM(0xD), LPARAM(1));
-    find_existing_workerw()
-        .ok_or_else(|| "Windows did not provide a wallpaper layer behind desktop icons.".into())
+    if let Some(host) = find_existing_workerw() {
+        return Ok((host, false));
+    }
+
+    // Progman is the bottom-most desktop layer. Parenting there keeps the
+    // wallpaper behind desktop icons. It also works while Explorer has not
+    // exposed a SHELLDLL_DefView layer, which happens during shell restarts.
+    Ok((program_manager, true))
 }
 
 fn request_workerw(program_manager: HWND, wparam: WPARAM, lparam: LPARAM) {

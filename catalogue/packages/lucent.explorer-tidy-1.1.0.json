@@ -1,0 +1,172 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.explorer-tidy",
+    "name": "Explorer Tidy",
+    "description": "A calmer File Explorer layout: a compact ribbon, clearer selection and a quieter status bar.",
+    "version": "1.1.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "file-explorer",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "system:registry-hkcu"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "compactRibbon",
+        "label": "Compact ribbon",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "showStatus",
+        "label": "Show status bar",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": null,
+        "options": [
+          {
+            "value": "comfortable",
+            "label": "Comfortable"
+          },
+          {
+            "value": "compact",
+            "label": "Compact"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "density",
+        "label": "Density",
+        "type": "select",
+        "default": "comfortable"
+      },
+      {
+        "description": "Writes HideFileExt for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "hideExtensions",
+        "label": "Hide known file extensions",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "description": "Writes LaunchTo for the current user.",
+        "options": [
+          {
+            "value": "1",
+            "label": "This PC"
+          },
+          {
+            "value": "2",
+            "label": "Quick access"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "openTo",
+        "label": "Open File Explorer to",
+        "type": "select",
+        "default": "1"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Explorer Tidy"
+        },
+        {
+          "type": "text",
+          "value": "A calmer navigation pane and details layout."
+        },
+        {
+          "type": "list",
+          "label": "Planned changes",
+          "value": "Compact ribbon|Clearer selection|Quieter status bar"
+        },
+        {
+          "type": "badge",
+          "label": "File Explorer"
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": true,
+      "registry": [
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "HideFileExt",
+          "kind": "dword",
+          "configKey": "hideExtensions",
+          "description": "Shows or hides known file extensions in File Explorer."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "LaunchTo",
+          "kind": "dword",
+          "configKey": "openTo",
+          "description": "Chooses whether File Explorer opens to This PC or Quick access."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Explorer navigation",
+        "accent": "#e8d48b"
+      }
+    ],
+    "changelog": "Adds reversible Windows effects: show file extensions and the File Explorer launch location, written to HKCU.",
+    "tags": [
+      "explorer",
+      "files",
+      "layout"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Explorer Tidy\"\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"A calmer navigation pane and details layout.\"\n    },\n    {\n      \"type\": \"list\",\n      \"label\": \"Planned changes\",\n      \"value\": \"Compact ribbon|Clearer selection|Quieter status bar\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"File Explorer\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

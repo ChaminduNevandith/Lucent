@@ -106,6 +106,14 @@ pub fn sanitize(config: &mut AppConfig) {
         config.wallpaper.paused = false;
     }
 
+    if !matches!(
+        config.settings.motion_preset.as_str(),
+        "off" | "subtle" | "smooth" | "snappy"
+    ) {
+        config.settings.motion_preset = "smooth".into();
+    }
+    config.settings.motion_speed = clamp(config.settings.motion_speed, 0.5, 2.0);
+
     let theme = &mut config.theme;
     theme.opacity = clamp(theme.opacity, 0.2, 1.0);
     theme.blur = clamp(theme.blur, 0.0, 32.0);

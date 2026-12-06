@@ -1,0 +1,172 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.taskbar-compact",
+    "name": "Taskbar Compact",
+    "description": "A taskbar companion that surfaces the metric you care about without covering the clock or tray.",
+    "version": "1.1.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "taskbar",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "read:system-metrics",
+      "system:registry-hkcu"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": null,
+        "options": [
+          {
+            "value": "cpu",
+            "label": "CPU"
+          },
+          {
+            "value": "ram",
+            "label": "Memory"
+          },
+          {
+            "value": "gpu",
+            "label": "GPU"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "primaryMetric",
+        "label": "Primary metric",
+        "type": "select",
+        "default": "cpu"
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "showLabels",
+        "label": "Show labels",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "accent",
+        "label": "Accent",
+        "type": "color",
+        "default": "#B6F09C"
+      },
+      {
+        "description": "Writes TaskbarSmallIcons for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "smallIcons",
+        "label": "Small taskbar buttons",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "description": "Writes TaskbarAnimations for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "taskbarAnimations",
+        "label": "Taskbar animations",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "row",
+      "elements": [
+        {
+          "type": "metric",
+          "label": "CPU",
+          "source": "system.metrics.cpu",
+          "format": "percent",
+          "max": 100
+        },
+        {
+          "type": "metric",
+          "label": "RAM",
+          "source": "system.metrics.ram",
+          "format": "percent",
+          "max": 100
+        },
+        {
+          "type": "metric",
+          "label": "GPU",
+          "source": "system.metrics.gpu",
+          "format": "percent",
+          "max": 100
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": true,
+      "registry": [
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarSmallIcons",
+          "kind": "dword",
+          "configKey": "smallIcons",
+          "description": "Switches the per-user taskbar between small and normal buttons."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarAnimations",
+          "kind": "dword",
+          "configKey": "taskbarAnimations",
+          "description": "Turns taskbar button animations on or off."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Taskbar readout",
+        "accent": "#8fb8ff"
+      }
+    ],
+    "changelog": "Adds reversible Windows effects: small taskbar buttons and taskbar animations, written to HKCU and restored on disable.",
+    "tags": [
+      "taskbar",
+      "metrics",
+      "compact"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"row\",\n  \"elements\": [\n    {\n      \"type\": \"metric\",\n      \"label\": \"CPU\",\n      \"source\": \"system.metrics.cpu\",\n      \"format\": \"percent\",\n      \"max\": 100\n    },\n    {\n      \"type\": \"metric\",\n      \"label\": \"RAM\",\n      \"source\": \"system.metrics.ram\",\n      \"format\": \"percent\",\n      \"max\": 100\n    },\n    {\n      \"type\": \"metric\",\n      \"label\": \"GPU\",\n      \"source\": \"system.metrics.gpu\",\n      \"format\": \"percent\",\n      \"max\": 100\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

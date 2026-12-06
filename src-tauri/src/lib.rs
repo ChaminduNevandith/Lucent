@@ -1,6 +1,7 @@
 //! Lucent application runtime and Tauri command surface.
 
 use serde::Deserialize;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -31,12 +32,18 @@ mod diag;
 mod media;
 mod models;
 mod monitor;
+mod plugins;
 mod wallpaper;
+mod windows_tweaks;
 
 use apps::AppsService;
 use media::MediaService;
 use models::*;
 use monitor::MetricsService;
+use plugins::types::{
+    InstallResult, NativePreflightReport, PluginRuntimeData, PluginSnapshotState, ValidationReport,
+};
+use plugins::PluginService;
 
 #[derive(Default)]
 struct WeatherCache {
@@ -49,6 +56,7 @@ pub struct AppState {
     media: Arc<MediaService>,
     apps: AppsService,
     weather: Mutex<WeatherCache>,
+    plugins: Arc<PluginService>,
 }
 
 fn main_window(app: &AppHandle) -> Result<(), String> {
@@ -358,6 +366,11 @@ async fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
     config::sanitize(&mut config);
     config::save(&app, &config)?;
     *app.state::<AppState>().config.lock().unwrap() = config.clone();
+    if !cfg!(debug_assertions) {
+        if let Err(error) = write_startup_entry(config.settings.start_with_windows) {
+            crate::diag::log(&app, &format!("startup registration failed: {error}"));
+        }
+    }
     refresh_runtime(&app);
     sync_widget_windows(&app, Some(&previous), true)?;
     sync_dock_window(&app)?;
@@ -425,8 +438,7 @@ fn launch_app(path: String) -> Result<(), String> {
     apps::launch(&path)
 }
 
-#[tauri::command]
-fn set_start_with_windows(_app: AppHandle, enabled: bool) -> Result<bool, String> {
+fn write_startup_entry(enabled: bool) -> Result<(), String> {
     let key = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey_with_flags(
             "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
@@ -441,15 +453,55 @@ fn set_start_with_windows(_app: AppHandle, enabled: bool) -> Result<bool, String
     } else {
         let _ = key.delete_value("Lucent");
     }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_start_with_windows(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    // Debug builds never touch the HKCU Run key, so the dev executable is not
+    // registered for login. Release builds keep the registry in sync.
+    if !cfg!(debug_assertions) {
+        write_startup_entry(enabled)?;
+    }
+    let state = app.state::<AppState>();
+    let mut config = state.config.lock().unwrap();
+    config.settings.start_with_windows = enabled;
+    config::save(&app, &config)?;
     Ok(enabled)
 }
 
 #[tauri::command]
-fn get_start_with_windows() -> bool {
+fn get_start_with_windows(app: AppHandle) -> bool {
+    if cfg!(debug_assertions) {
+        return app
+            .state::<AppState>()
+            .config
+            .lock()
+            .unwrap()
+            .settings
+            .start_with_windows;
+    }
     RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
         .and_then(|key| key.get_value::<String, _>("Lucent"))
         .is_ok()
+}
+
+#[tauri::command]
+fn get_windows_customization() -> windows_tweaks::WindowsCustomization {
+    windows_tweaks::read()
+}
+
+#[tauri::command]
+fn apply_windows_customization(
+    settings: windows_tweaks::WindowsCustomization,
+) -> windows_tweaks::ApplyOutcome {
+    windows_tweaks::apply(&settings)
+}
+
+#[tauri::command]
+fn restart_explorer(app: AppHandle) -> Result<(), String> {
+    windows_tweaks::restart_explorer(app)
 }
 
 #[tauri::command]
@@ -1213,6 +1265,215 @@ fn open_windows_settings(_page: String) -> Result<(), String> {
     apps::open_uri(uri)
 }
 
+/* -------------------------------------------------------------------------- */
+/* Plugin platform commands                                                   */
+/* -------------------------------------------------------------------------- */
+
+#[tauri::command]
+fn get_plugin_state(state: State<'_, AppState>) -> PluginSnapshotState {
+    state.plugins.snapshot_state()
+}
+
+#[tauri::command]
+async fn refresh_plugin_catalogue(app: AppHandle) -> Result<PluginSnapshotState, String> {
+    let plugins = app.state::<AppState>().plugins.clone();
+    plugins.refresh_catalogue().await
+}
+
+#[tauri::command]
+async fn install_plugin(
+    app: AppHandle,
+    id: String,
+    version: Option<String>,
+) -> Result<InstallResult, String> {
+    let plugins = app.state::<AppState>().plugins.clone();
+    plugins
+        .install_from_catalogue(&id, version.as_deref())
+        .await
+}
+
+#[tauri::command]
+async fn install_local_plugin(
+    app: AppHandle,
+    path: String,
+    confirm_unsigned: bool,
+) -> Result<InstallResult, String> {
+    let plugins = app.state::<AppState>().plugins.clone();
+    plugins.install_local(&path, confirm_unsigned).await
+}
+
+#[tauri::command]
+fn uninstall_plugin(
+    state: State<'_, AppState>,
+    id: String,
+    force: bool,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.uninstall(&id, force)
+}
+
+#[tauri::command]
+fn set_plugin_enabled(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.set_enabled(&id, enabled)
+}
+
+#[tauri::command]
+fn save_plugin_settings(
+    state: State<'_, AppState>,
+    id: String,
+    settings: serde_json::Map<String, Value>,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.save_settings(&id, settings)
+}
+
+#[tauri::command]
+fn rollback_plugin(
+    state: State<'_, AppState>,
+    id: String,
+    snapshot_id: String,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.rollback(&id, &snapshot_id)
+}
+
+#[tauri::command]
+fn verify_plugin(state: State<'_, AppState>, id: String) -> Result<ValidationReport, String> {
+    state.plugins.verify_installed(&id)
+}
+
+#[tauri::command]
+fn plugin_native_preflight(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<NativePreflightReport, String> {
+    state.plugins.native_preflight(&id)
+}
+
+#[tauri::command]
+fn set_plugin_allow_unsigned(
+    state: State<'_, AppState>,
+    allow: bool,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.set_allow_unsigned(allow)
+}
+
+#[tauri::command]
+fn set_plugin_native_consent(
+    state: State<'_, AppState>,
+    consented: bool,
+) -> Result<PluginSnapshotState, String> {
+    state.plugins.set_native_consent(consented)
+}
+
+/// Returns only the declarative data sources that an enabled plugin declared
+/// and that the host resolved. Plugin view files cannot invoke Tauri commands;
+/// this is the single, permission-gated data bridge.
+#[tauri::command]
+fn plugin_runtime_data(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<PluginRuntimeData, String> {
+    let sources = state.plugins.runtime_sources(&id)?;
+    let metrics = if sources
+        .iter()
+        .any(|source| source.starts_with("system.metrics."))
+    {
+        Some(state.metrics.current())
+    } else {
+        None
+    };
+    let mut values = serde_json::Map::new();
+    for source in &sources {
+        match source.as_str() {
+            "time.now" => {
+                values.insert(
+                    source.clone(),
+                    Value::String(chrono::Local::now().to_rfc3339()),
+                );
+            }
+            "system.metrics.cpu" => {
+                if let Some(metrics) = &metrics {
+                    values.insert(source.clone(), json!(metrics.cpu));
+                }
+            }
+            "system.metrics.ram" => {
+                if let Some(metrics) = &metrics {
+                    values.insert(source.clone(), json!(metrics.ram_percent));
+                }
+            }
+            "system.metrics.gpu" => {
+                if let Some(metrics) = &metrics {
+                    values.insert(source.clone(), json!(metrics.gpu));
+                }
+            }
+            "system.metrics.disk" => {
+                if let Some(metrics) = &metrics {
+                    let percent = if metrics.disk_total > 0 {
+                        (metrics.disk_used as f64 / metrics.disk_total as f64) * 100.0
+                    } else {
+                        0.0
+                    };
+                    values.insert(source.clone(), json!(percent));
+                }
+            }
+            "system.metrics.network" => {
+                if let Some(metrics) = &metrics {
+                    values.insert(
+                        source.clone(),
+                        json!({
+                            "downloadBps": metrics.download_bps,
+                            "uploadBps": metrics.upload_bps,
+                        }),
+                    );
+                }
+            }
+            "media.now-playing" => {
+                let media = state.media.current();
+                values.insert(
+                    source.clone(),
+                    serde_json::to_value(media).unwrap_or(Value::Null),
+                );
+            }
+            "system.volume" => {
+                let volume = endpoint_volume().unwrap_or(VolumeInfo {
+                    volume: 0.0,
+                    muted: false,
+                    available: false,
+                });
+                values.insert(
+                    source.clone(),
+                    serde_json::to_value(volume).unwrap_or(Value::Null),
+                );
+            }
+            "system.brightness" => {
+                let brightness = get_brightness();
+                values.insert(
+                    source.clone(),
+                    serde_json::to_value(brightness).unwrap_or(Value::Null),
+                );
+            }
+            "system.apps" => {
+                let names: Vec<String> = state
+                    .apps
+                    .list(false)
+                    .into_iter()
+                    .take(80)
+                    .map(|app| app.name)
+                    .collect();
+                values.insert(source.clone(), json!(names));
+            }
+            _ => {}
+        }
+    }
+    Ok(PluginRuntimeData {
+        plugin_id: id,
+        generated_at: plugins::types::now_iso(),
+        values,
+    })
+}
+
 fn monitors_native() -> Vec<MonitorInfo> {
     unsafe {
         let mut list: Vec<MonitorInfo> = Vec::new();
@@ -1319,6 +1580,18 @@ pub fn run() {
                     }
                 }
             }
+            // Start-with-Windows is on by default. Keep the HKCU Run entry in
+            // sync with the saved setting for installed builds. Debug builds are
+            // skipped so the dev executable is never registered for login.
+            if !cfg!(debug_assertions) {
+                if let Err(error) = write_startup_entry(config.settings.start_with_windows) {
+                    crate::diag::log(
+                        app.handle(),
+                        &format!("startup registration failed: {error}"),
+                    );
+                }
+            }
+            let plugins = Arc::new(PluginService::new(app.handle()));
             let metrics = MetricsService::new(app.handle().clone(), monitor::interval_for(&config));
             let media = MediaService::new(app.handle().clone());
             media.set_enabled(
@@ -1335,6 +1608,7 @@ pub fn run() {
                 media,
                 apps: AppsService::new(),
                 weather: Mutex::new(WeatherCache::default()),
+                plugins,
             });
             let _ = main_window(app.handle());
             if let Err(error) = sync_widget_windows(app.handle(), None, false) {
@@ -1369,6 +1643,9 @@ pub fn run() {
             launch_app,
             set_start_with_windows,
             get_start_with_windows,
+            get_windows_customization,
+            apply_windows_customization,
+            restart_explorer,
             persist_widget_bounds,
             open_widget_settings,
             set_wallpaper,
@@ -1393,7 +1670,20 @@ pub fn run() {
             set_muted,
             get_brightness,
             set_brightness,
-            open_windows_settings
+            open_windows_settings,
+            get_plugin_state,
+            refresh_plugin_catalogue,
+            install_plugin,
+            install_local_plugin,
+            uninstall_plugin,
+            set_plugin_enabled,
+            save_plugin_settings,
+            rollback_plugin,
+            verify_plugin,
+            plugin_native_preflight,
+            set_plugin_allow_unsigned,
+            set_plugin_native_consent,
+            plugin_runtime_data
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {

@@ -4,6 +4,7 @@ import type { Shortcut } from "./types";
 import { commands, errorMessage, isTauri } from "./lib/tauri";
 import { useConfigStore } from "./stores/config";
 import { useThemeEffect } from "./hooks/useTheme";
+import { motionEnabled } from "./lib/motion";
 import { Logo } from "./components/ui/Logo";
 
 export function DockHost() {
@@ -25,8 +26,7 @@ export function DockHost() {
   const shortcuts = shortcutIds
     .map((id) => config.shortcuts.find((shortcut) => shortcut.id === id))
     .filter((shortcut): shortcut is Shortcut => Boolean(shortcut));
-  const animationsEnabled =
-    config.settings.animations && config.settings.performanceMode !== "performance";
+  const animationsEnabled = motionEnabled(config);
 
   const openLauncher = async () => {
     if (!isTauri()) {

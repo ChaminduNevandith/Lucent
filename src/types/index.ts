@@ -6,6 +6,29 @@
 export type ThemeMode = "dark" | "light";
 export type PerformanceMode = "performance" | "balanced" | "visual" | "work" | "gaming";
 export type WidgetStyle = "glass" | "solid" | "outline";
+export type MotionPreset = "off" | "subtle" | "smooth" | "snappy";
+export type TaskbarAlignment = "left" | "center";
+export type TaskbarSearchMode = "hidden" | "icon" | "box";
+
+export interface WindowsCustomization {
+  taskbarAlignment: TaskbarAlignment;
+  taskbarAutoHide: boolean;
+  taskbarSearch: TaskbarSearchMode;
+  taskbarWidgets: boolean;
+  taskbarChat: boolean;
+  taskbarTaskView: boolean;
+  startRecommendations: boolean;
+  startRecentApps: boolean;
+  transparency: boolean;
+  animations: boolean;
+  darkMode: boolean;
+}
+
+export interface WindowsApplyResult {
+  settings: WindowsCustomization;
+  /** Values Windows refused to change (usually policy-protected). */
+  errors: string[];
+}
 export type WidgetKind =
   | "clock"
   | "system"
@@ -40,6 +63,8 @@ export interface SettingsConfig {
   runInBackground: boolean;
   showTrayIcon: boolean;
   animations: boolean;
+  motionPreset: MotionPreset;
+  motionSpeed: number;
   dockEnabled: boolean;
   performanceMode: PerformanceMode;
   batteryFriendly: boolean;
@@ -238,4 +263,344 @@ export interface ThemePreset {
   fontFamily?: string;
 }
 
-export type PageId = "dashboard" | "widgets" | "appearance" | "wallpaper" | "layouts" | "settings";
+/* -------------------------------------------------------------------------- */
+/* Plugin platform                                                            */
+/* -------------------------------------------------------------------------- */
+
+export type PluginCategory =
+  | "desktop-widget"
+  | "theme"
+  | "taskbar"
+  | "file-explorer"
+  | "window-appearance"
+  | "window-animation"
+  | "start-menu"
+  | "system-monitor";
+
+export type PluginType = "frontend" | "native";
+
+export type PluginStatus =
+  | "ready"
+  | "disabled"
+  | "incompatible"
+  | "missing-dependency"
+  | "error"
+  | "native-runtime-unavailable";
+
+export type ConfigFieldType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "select"
+  | "color"
+  | "textarea"
+  | "path";
+
+export type HistoryAction =
+  | "install"
+  | "update"
+  | "uninstall"
+  | "enable"
+  | "disable"
+  | "configure"
+  | "rollback"
+  | "repair"
+  | "verify";
+
+export type SnapshotKind = "package" | "settings";
+
+export interface PluginCompatibility {
+  windows: string[];
+  minBuild?: number | null;
+  maxBuild?: number | null;
+  architectures: string[];
+}
+
+export interface PluginDependency {
+  id: string;
+  version: string;
+  optional: boolean;
+}
+
+export interface PluginConfigOption {
+  value: string;
+  label: string;
+}
+
+export interface PluginConfigField {
+  key: string;
+  label: string;
+  type: ConfigFieldType;
+  default?: unknown;
+  description?: string | null;
+  options?: PluginConfigOption[];
+  min?: number | null;
+  max?: number | null;
+  step?: number | null;
+  placeholder?: string | null;
+}
+
+export interface PluginScreenshot {
+  title: string;
+  url?: string | null;
+  accent?: string | null;
+}
+
+export type PluginUiElementType =
+  | "heading"
+  | "text"
+  | "metric"
+  | "clock"
+  | "progress"
+  | "divider"
+  | "badge"
+  | "list";
+
+export interface PluginUiElement {
+  type: PluginUiElementType;
+  label?: string | null;
+  value?: string | null;
+  source?: string | null;
+  format?: string | null;
+  max?: number | null;
+  icon?: string | null;
+}
+
+export interface PluginUi {
+  layout?: "stack" | "row" | "grid" | null;
+  elements: PluginUiElement[];
+}
+
+export interface NativeTarget {
+  executable: string;
+  architecture: string;
+  optional: boolean;
+}
+
+export interface NativeSpec {
+  targets: NativeTarget[];
+  requiresElevation: boolean;
+  apiVersion?: string | null;
+  description?: string | null;
+}
+
+export type RegValueKind = "dword" | "string";
+
+export interface RegistryEffect {
+  key: string;
+  value: string;
+  kind: RegValueKind;
+  data?: unknown;
+  configKey?: string | null;
+  description?: string | null;
+}
+
+export interface PluginEffects {
+  restartExplorer: boolean;
+  registry: RegistryEffect[];
+}
+
+export interface EffectState {
+  applied: boolean;
+  count: number;
+  restartExplorer: boolean;
+}
+
+export interface PluginManifest {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  author: string;
+  homepage?: string | null;
+  license?: string | null;
+  category: PluginCategory;
+  type: PluginType;
+  compatibility: PluginCompatibility;
+  permissions: string[];
+  dependencies: PluginDependency[];
+  config: PluginConfigField[];
+  entryPoint: string;
+  ui?: PluginUi | null;
+  native?: NativeSpec | null;
+  effects?: PluginEffects | null;
+  screenshots: PluginScreenshot[];
+  changelog?: string | null;
+  tags: string[];
+}
+
+export interface SignatureInfo {
+  algorithm: string;
+  keyId: string;
+  value: string;
+}
+
+export interface PluginSnapshotView {
+  id: string;
+  pluginId: string;
+  kind: SnapshotKind;
+  createdAt: string;
+  reason: string;
+  version: string;
+}
+
+export interface AvailableUpdate {
+  version: string;
+  size?: number | null;
+  publishedAt?: string | null;
+  changelog?: string | null;
+}
+
+export interface InstalledPluginView {
+  manifest: PluginManifest;
+  enabled: boolean;
+  settings: Record<string, unknown>;
+  installedAt: string;
+  updatedAt: string;
+  source: string;
+  sourceUrl?: string | null;
+  packageSha256: string;
+  signature?: SignatureInfo | null;
+  verified: boolean;
+  status: PluginStatus;
+  statusDetail?: string | null;
+  previousVersion?: string | null;
+  update?: AvailableUpdate | null;
+  snapshots: PluginSnapshotView[];
+  nativePreflight?: NativePreflightReport | null;
+  ui?: PluginUi | null;
+  effectsState?: EffectState | null;
+}
+
+export interface PluginCatalogueVersion {
+  version: string;
+  url: string;
+  sha256: string;
+  signature?: string | null;
+  keyId?: string | null;
+  size?: number | null;
+  publishedAt?: string | null;
+  minAppVersion?: string | null;
+}
+
+export interface PluginCatalogueEntry {
+  manifest: PluginManifest;
+  versions: PluginCatalogueVersion[];
+  featured: boolean;
+  downloads?: number | null;
+  rating?: number | null;
+  changelog?: string | null;
+}
+
+export interface PluginCatalogue {
+  schemaVersion: number;
+  name: string;
+  generatedAt: string;
+  notices: string[];
+  plugins: PluginCatalogueEntry[];
+}
+
+export interface PluginHistoryEntry {
+  id: string;
+  pluginId: string;
+  pluginName: string;
+  action: HistoryAction;
+  version: string;
+  at: string;
+  success: boolean;
+  detail?: string | null;
+}
+
+export interface WindowsInfo {
+  version: string;
+  build: number;
+  ubr: number;
+  displayVersion: string;
+  productName: string;
+  architecture: string;
+}
+
+export interface NativeRuntimeInfo {
+  consented: boolean;
+  runtimeAvailable: boolean;
+  injectionSupported: boolean;
+  detail: string;
+  policy: string;
+}
+
+export interface NativeTargetReport {
+  executable: string;
+  architecture: string;
+  runningPid?: number | null;
+  allowed: boolean;
+  reason: string;
+}
+
+export interface NativePreflightReport {
+  pluginId: string;
+  manifestArchitecture: string;
+  moduleArchitecture?: string | null;
+  moduleSha256?: string | null;
+  runtimeAvailable: boolean;
+  readyForInjection: boolean;
+  targets: NativeTargetReport[];
+  blockers: string[];
+  warnings: string[];
+}
+
+export interface TrustedKeyView {
+  keyId: string;
+  name: string;
+  builtIn: boolean;
+}
+
+export interface PluginSnapshotState {
+  installed: InstalledPluginView[];
+  catalogue: PluginCatalogue;
+  catalogueSource: string;
+  catalogueFetchedAt?: string | null;
+  catalogueError?: string | null;
+  windows: WindowsInfo;
+  nativeRuntime: NativeRuntimeInfo;
+  updatesAvailable: number;
+  history: PluginHistoryEntry[];
+  allowUnsigned: boolean;
+  trustedKeys: TrustedKeyView[];
+  pluginRoot: string;
+}
+
+export interface PluginRuntimeData {
+  pluginId: string;
+  generatedAt: string;
+  values: Record<string, unknown>;
+}
+
+export interface InstallResult {
+  state: PluginSnapshotState;
+  installed: string[];
+  warnings: string[];
+}
+
+export interface PluginValidationReport {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  manifest?: PluginManifest | null;
+  packageSha256?: string | null;
+  packageBytes: number;
+  signature?: SignatureInfo | null;
+  signatureValid?: boolean | null;
+  compatibility?: string | null;
+  dependencyIssues: string[];
+}
+
+export type PageId =
+  | "dashboard"
+  | "widgets"
+  | "marketplace"
+  | "appearance"
+  | "windows"
+  | "wallpaper"
+  | "layouts"
+  | "settings";

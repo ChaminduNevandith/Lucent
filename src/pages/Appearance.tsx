@@ -403,6 +403,42 @@ export function AppearancePage() {
                   }
                 />
               </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="Motion feel" hint="Lucent windows">
+                  <Select
+                    value={config.settings.motionPreset}
+                    onChange={(event) =>
+                      update((draft) => {
+                        draft.settings.motionPreset = event.target.value as
+                          | "off"
+                          | "subtle"
+                          | "smooth"
+                          | "snappy";
+                      })
+                    }
+                  >
+                    <option value="off">Off</option>
+                    <option value="subtle">Subtle</option>
+                    <option value="smooth">Smooth</option>
+                    <option value="snappy">Snappy</option>
+                  </Select>
+                </Field>
+                <Field label="Motion speed" hint="0.5× – 2×">
+                  <Slider
+                    label="Motion speed"
+                    min={0.5}
+                    max={2}
+                    step={0.1}
+                    value={config.settings.motionSpeed}
+                    format={(value) => `${value.toFixed(1)}×`}
+                    onChange={(value) =>
+                      update((draft) => {
+                        draft.settings.motionSpeed = value;
+                      })
+                    }
+                  />
+                </Field>
+              </div>
               <div className="mt-3 rounded-xl border border-accent/15 bg-accent/[0.04] p-3">
                 <p className="text-[10px] font-medium text-accent/85">Performance note</p>
                 <p className="mt-1 text-[10px] leading-relaxed text-muted">

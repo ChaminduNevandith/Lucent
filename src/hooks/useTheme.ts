@@ -2,7 +2,13 @@ import { useEffect } from "react";
 import type { AppConfig, ThemeConfig } from "../types";
 import { hexToRgb } from "../lib/utils";
 
-export function applyThemeVars(theme: ThemeConfig, animations: boolean, mode: string) {
+export function applyThemeVars(
+  theme: ThemeConfig,
+  animations: boolean,
+  mode: string,
+  motionPreset = "smooth",
+  motionSpeed = 1,
+) {
   const root = document.documentElement;
   root.dataset.theme = theme.mode;
   root.style.setProperty("--accent", hexToRgb(theme.accent).join(" "));
@@ -14,14 +20,24 @@ export function applyThemeVars(theme: ThemeConfig, animations: boolean, mode: st
   root.style.setProperty("--font-ui", theme.fontFamily);
   root.style.setProperty("--font-display", theme.fontFamily);
   root.style.setProperty("--font-scale", String(theme.fontScale));
-  root.dataset.animations =
-    animations && mode !== "performance" ? "on" : "off";
+  const motionOn = animations && mode !== "performance" && motionPreset !== "off";
+  const base = motionPreset === "subtle" ? 1.45 : motionPreset === "snappy" ? 0.65 : 1;
+  const speed = Math.min(2, Math.max(0.5, motionSpeed || 1));
+  root.dataset.animations = motionOn ? "on" : "off";
+  root.dataset.motion = motionPreset;
+  root.style.setProperty("--motion-scale", motionOn ? String(base / speed) : "0");
 }
 
 export function useThemeEffect(config: AppConfig) {
   const { theme, settings } = config;
   useEffect(() => {
-    applyThemeVars(theme, settings.animations, settings.performanceMode);
+    applyThemeVars(
+      theme,
+      settings.animations,
+      settings.performanceMode,
+      settings.motionPreset,
+      settings.motionSpeed,
+    );
   }, [
     theme.mode,
     theme.accent,
@@ -33,6 +49,8 @@ export function useThemeEffect(config: AppConfig) {
     theme.fontScale,
     theme.widgetStyle,
     settings.animations,
+    settings.motionPreset,
+    settings.motionSpeed,
     settings.performanceMode,
   ]);
 }

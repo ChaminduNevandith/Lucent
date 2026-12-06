@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BriefcaseBusiness,
   Gamepad2,
@@ -7,6 +8,8 @@ import {
   PanelsTopLeft,
   Palette,
   Settings2,
+  SlidersHorizontal,
+  Store,
   Zap,
   Feather,
   Sparkles,
@@ -17,6 +20,7 @@ import type { PageId, PerformanceMode } from "../../types";
 import { navItems } from "../../lib/navigation";
 import { useUiStore } from "../../stores/ui";
 import { useConfig, useConfigStore } from "../../stores/config";
+import { usePluginStore } from "../../stores/plugins";
 import { commands, errorMessage } from "../../lib/tauri";
 import { Logo } from "../ui/Logo";
 import { cn } from "../../lib/utils";
@@ -24,7 +28,9 @@ import { cn } from "../../lib/utils";
 const icons: Record<PageId, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   widgets: Blocks,
+  marketplace: Store,
   appearance: Palette,
+  windows: SlidersHorizontal,
   wallpaper: Video,
   layouts: PanelsTopLeft,
   settings: Settings2,
@@ -45,6 +51,12 @@ export function Sidebar() {
   const toast = useUiStore((s) => s.toast);
   const saving = useConfigStore((s) => s.saving);
   const configError = useConfigStore((s) => s.error);
+  const updatesAvailable = usePluginStore((s) => s.state?.updatesAvailable ?? 0);
+  const loadPlugins = usePluginStore((s) => s.load);
+
+  useEffect(() => {
+    void loadPlugins(true);
+  }, [loadPlugins]);
 
   const setMode = async (mode: PerformanceMode) => {
     try {
@@ -76,6 +88,10 @@ export function Sidebar() {
         {navItems.map((item) => {
           const Icon = icons[item.id];
           const active = page === item.id;
+          const badge =
+            item.id === "marketplace" && updatesAvailable > 0
+              ? String(updatesAvailable)
+              : item.badge;
           return (
             <button
               key={item.id}
@@ -97,9 +113,16 @@ export function Sidebar() {
                 className={active ? "text-accent" : "text-[var(--text-tertiary)] group-hover:text-[var(--text-secondary)]"}
               />
               <span className="flex-1 text-left">{item.label}</span>
-              {item.badge && (
-                <span className="rounded-full border border-[var(--line)] bg-white/[0.04] px-1.5 py-0.5 text-[9px] tabular text-[var(--text-tertiary)]">
-                  {item.badge}
+              {badge && (
+                <span
+                  className={cn(
+                    "rounded-full border px-1.5 py-0.5 text-[9px] tabular",
+                    item.id === "marketplace" && updatesAvailable > 0
+                      ? "border-accent/30 bg-accent/10 text-accent"
+                      : "border-[var(--line)] bg-white/[0.04] text-[var(--text-tertiary)]",
+                  )}
+                >
+                  {badge}
                 </span>
               )}
             </button>

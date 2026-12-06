@@ -34,6 +34,11 @@ export const commands = {
   setAutostart: (enabled: boolean) =>
     call<boolean>("set_start_with_windows", { enabled }),
   getAutostart: () => call<boolean>("get_start_with_windows"),
+  getWindowsCustomization: () =>
+    call<import("../types").WindowsCustomization>("get_windows_customization"),
+  applyWindowsCustomization: (settings: import("../types").WindowsCustomization) =>
+    call<import("../types").WindowsApplyResult>("apply_windows_customization", { settings }),
+  restartExplorer: () => call<void>("restart_explorer"),
   persistBounds: (label: string) => call<void>("persist_widget_bounds", { label }),
   getMetrics: () => call<import("../types").Metrics>("get_metrics"),
   subscribeMetrics: (enabled: boolean, label = "main") => call<void>("subscribe_metrics", { enabled, label }),
@@ -76,4 +81,29 @@ export const commands = {
     call<import("../types").AppConfig>("set_wallpaper_playback", { action }),
   setWallpaperRestoreOnStartup: (restoreOnStartup: boolean) =>
     call<import("../types").AppConfig>("set_wallpaper_restore_on_startup", { restoreOnStartup }),
+  pluginState: () => call<import("../types").PluginSnapshotState>("get_plugin_state"),
+  refreshPluginCatalogue: () =>
+    call<import("../types").PluginSnapshotState>("refresh_plugin_catalogue"),
+  installPlugin: (id: string, version?: string) =>
+    call<import("../types").InstallResult>("install_plugin", { id, version: version ?? null }),
+  installLocalPlugin: (path: string, confirmUnsigned: boolean) =>
+    call<import("../types").InstallResult>("install_local_plugin", { path, confirmUnsigned }),
+  uninstallPlugin: (id: string, force = false) =>
+    call<import("../types").PluginSnapshotState>("uninstall_plugin", { id, force }),
+  setPluginEnabled: (id: string, enabled: boolean) =>
+    call<import("../types").PluginSnapshotState>("set_plugin_enabled", { id, enabled }),
+  savePluginSettings: (id: string, settings: Record<string, unknown>) =>
+    call<import("../types").PluginSnapshotState>("save_plugin_settings", { id, settings }),
+  rollbackPlugin: (id: string, snapshotId: string) =>
+    call<import("../types").PluginSnapshotState>("rollback_plugin", { id, snapshotId }),
+  verifyPlugin: (id: string) =>
+    call<import("../types").PluginValidationReport>("verify_plugin", { id }),
+  pluginNativePreflight: (id: string) =>
+    call<import("../types").NativePreflightReport>("plugin_native_preflight", { id }),
+  setPluginAllowUnsigned: (allow: boolean) =>
+    call<import("../types").PluginSnapshotState>("set_plugin_allow_unsigned", { allow }),
+  setPluginNativeConsent: (consented: boolean) =>
+    call<import("../types").PluginSnapshotState>("set_plugin_native_consent", { consented }),
+  pluginRuntimeData: (id: string) =>
+    call<import("../types").PluginRuntimeData>("plugin_runtime_data", { id }),
 };

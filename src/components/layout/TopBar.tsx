@@ -34,7 +34,7 @@ export function TopBar() {
       <div className="no-drag flex items-center gap-3">
         <div className="hidden items-center gap-1.5 rounded-full border border-[var(--line)] bg-white/[0.025] px-2.5 py-1 md:flex">
           <Kbd>
-            <Command size={9} className="inline" /> 1–6
+            <Command size={9} className="inline" /> 1–8
           </Kbd>
           <span className="text-[9.5px] text-faint">navigate</span>
         </div>

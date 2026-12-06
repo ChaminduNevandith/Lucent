@@ -1,0 +1,1479 @@
+{
+  "schemaVersion": 1,
+  "name": "Lucent Plugin Catalogue",
+  "generatedAt": "2026-12-06T04:24:34.135Z",
+  "notices": [
+    "Frontend plugins are declarative data rendered by Lucent. They do not execute JavaScript.",
+    "Native plugins are browse-only here: install one from a local folder to inspect it. This build ships no injector.",
+    "Package hashes and Ed25519 signatures are verified before installation.",
+    "The demo signing key is development-only and must be replaced before any public distribution."
+  ],
+  "plugins": [
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.chrono-orb",
+        "name": "Chrono Orb",
+        "description": "A calm clock and date surface for the desktop, with optional seconds, a compact badge and an accent you control.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "desktop-widget",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "showSeconds",
+            "label": "Show seconds",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "long",
+                "label": "Long — Monday, 1 January"
+              },
+              {
+                "value": "short",
+                "label": "Short — 01/01"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "dateFormat",
+            "label": "Date style",
+            "type": "select",
+            "default": "long"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#B6F09C"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "caption",
+            "label": "Caption",
+            "type": "string",
+            "default": "Local time"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "clock",
+              "label": "Local time",
+              "format": "time"
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "text",
+              "label": "Today",
+              "value": "A calm clock for the desktop."
+            },
+            {
+              "type": "badge",
+              "label": "Desktop widget"
+            }
+          ]
+        },
+        "native": null,
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "Chrono Orb on glass",
+            "accent": "#B6F09C"
+          },
+          {
+            "title": "Compact badge layout",
+            "accent": "#8fb8ff"
+          }
+        ],
+        "changelog": "First release: clock, date styles, accent colour and a compact badge.",
+        "tags": [
+          "clock",
+          "time",
+          "desktop",
+          "minimal"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.chrono-orb-1.0.0.json",
+          "sha256": "b79053393ed92eda46851c9454d40eaf3415807498c6842bc6ec4d050a1f7f71",
+          "signature": "e685dd23c01862a65674fc0d9ce5d1cc6b4f5bdfc9c673a5ff62e0c65d4258f4132946127df153749a7f09b6c3d006fccffbb2f741bb9a4d268572178cfe5701",
+          "keyId": "lucent-labs-2026",
+          "size": 3385,
+          "publishedAt": "2026-11-04T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": true,
+      "downloads": 18420,
+      "rating": 4.8,
+      "changelog": "First release: clock, date styles, accent colour and a compact badge."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.palette-weaver",
+        "name": "Palette Weaver",
+        "description": "A theme layer that carries one accent through Lucent surfaces, with glass, solid and outline materials.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "theme",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#B6F09C"
+          },
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "glass",
+                "label": "Glass"
+              },
+              {
+                "value": "solid",
+                "label": "Solid"
+              },
+              {
+                "value": "outline",
+                "label": "Outline"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "surface",
+            "label": "Surface",
+            "type": "select",
+            "default": "glass"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "placeholder": null,
+            "key": "saturation",
+            "label": "Saturation",
+            "type": "number",
+            "default": 62
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "grid",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Palette Weaver"
+            },
+            {
+              "type": "text",
+              "label": "Material",
+              "value": "Glass with a restrained accent edge."
+            },
+            {
+              "type": "badge",
+              "label": "Theme"
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "text",
+              "label": "Tip",
+              "value": "Preview changes before applying them."
+            }
+          ]
+        },
+        "native": null,
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "Lime glass surfaces",
+            "accent": "#B6F09C"
+          },
+          {
+            "title": "Outline material",
+            "accent": "#e8d48b"
+          }
+        ],
+        "changelog": "First release: accent, material and saturation controls.",
+        "tags": [
+          "theme",
+          "colour",
+          "material"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.palette-weaver-1.0.0.json",
+          "sha256": "f1f08bb0dd9c51cb4ac2d29fcf6612e8b4dbdfd6eba037bbc4ad367e70630e8c",
+          "signature": "b2503c4fbf1d06140f6e3fd5720a0a7acc961612b13bb351bfd59eff3fc2271c0b75e5419dd875889280401d6d3fdc9dde57e7d65e4371a676a9847fd89f170e",
+          "keyId": "lucent-labs-2026",
+          "size": 3326,
+          "publishedAt": "2026-11-06T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": true,
+      "downloads": 12760,
+      "rating": 4.7,
+      "changelog": "First release: accent, material and saturation controls."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.taskbar-compact",
+        "name": "Taskbar Compact",
+        "description": "A taskbar companion that surfaces the metric you care about without covering the clock or tray.",
+        "version": "1.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "taskbar",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "read:system-metrics",
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "cpu",
+                "label": "CPU"
+              },
+              {
+                "value": "ram",
+                "label": "Memory"
+              },
+              {
+                "value": "gpu",
+                "label": "GPU"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "primaryMetric",
+            "label": "Primary metric",
+            "type": "select",
+            "default": "cpu"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "showLabels",
+            "label": "Show labels",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#B6F09C"
+          },
+          {
+            "description": "Writes TaskbarSmallIcons for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "smallIcons",
+            "label": "Small taskbar buttons",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes TaskbarAnimations for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "taskbarAnimations",
+            "label": "Taskbar animations",
+            "type": "boolean",
+            "default": true
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "row",
+          "elements": [
+            {
+              "type": "metric",
+              "label": "CPU",
+              "source": "system.metrics.cpu",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "metric",
+              "label": "RAM",
+              "source": "system.metrics.ram",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "metric",
+              "label": "GPU",
+              "source": "system.metrics.gpu",
+              "format": "percent",
+              "max": 100
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": true,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarSmallIcons",
+              "kind": "dword",
+              "configKey": "smallIcons",
+              "description": "Switches the per-user taskbar between small and normal buttons."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarAnimations",
+              "kind": "dword",
+              "configKey": "taskbarAnimations",
+              "description": "Turns taskbar button animations on or off."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Taskbar readout",
+            "accent": "#8fb8ff"
+          }
+        ],
+        "changelog": "Adds reversible Windows effects: small taskbar buttons and taskbar animations, written to HKCU and restored on disable.",
+        "tags": [
+          "taskbar",
+          "metrics",
+          "compact"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.taskbar-compact-1.0.0.json",
+          "sha256": "647f7358f3f1c45bdcb58afaba54f4b4018f010db2fb9e3d8de353a58d40a883",
+          "signature": "b70482431dcfe37db301426e14beabec7b4c9f719dca891ff53f5dd5ef6eb4df8659e5e15b4c56f6b59b013161b6753c1b6a3460a6f34af2deb928bc2b68160d",
+          "keyId": "lucent-labs-2026",
+          "size": 4674,
+          "publishedAt": "2026-11-08T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        },
+        {
+          "version": "1.1.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.taskbar-compact-1.1.0.json",
+          "sha256": "33b9ad2a2bb6fc70386ae22356883772e7e57a1f2a1419960ac2fff9f0c59ce2",
+          "signature": "3935847d197736317ff920efd9cdd40523769a23e8b5df63c261ca2dc7d9992f1d180d6e47e0cc5d2e2b537bd7b1aec76ccb19bb7bc8fc00dcc2cfebbb5e4007",
+          "keyId": "lucent-labs-2026",
+          "size": 4749,
+          "publishedAt": "2026-12-06T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 9310,
+      "rating": 4.5,
+      "changelog": "Adds reversible Windows effects: small taskbar buttons and taskbar animations, written to HKCU and restored on disable."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.explorer-tidy",
+        "name": "Explorer Tidy",
+        "description": "A calmer File Explorer layout: a compact ribbon, clearer selection and a quieter status bar.",
+        "version": "1.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "file-explorer",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "compactRibbon",
+            "label": "Compact ribbon",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "showStatus",
+            "label": "Show status bar",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "comfortable",
+                "label": "Comfortable"
+              },
+              {
+                "value": "compact",
+                "label": "Compact"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "density",
+            "label": "Density",
+            "type": "select",
+            "default": "comfortable"
+          },
+          {
+            "description": "Writes HideFileExt for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "hideExtensions",
+            "label": "Hide known file extensions",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes LaunchTo for the current user.",
+            "options": [
+              {
+                "value": "1",
+                "label": "This PC"
+              },
+              {
+                "value": "2",
+                "label": "Quick access"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "openTo",
+            "label": "Open File Explorer to",
+            "type": "select",
+            "default": "1"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Explorer Tidy"
+            },
+            {
+              "type": "text",
+              "value": "A calmer navigation pane and details layout."
+            },
+            {
+              "type": "list",
+              "label": "Planned changes",
+              "value": "Compact ribbon|Clearer selection|Quieter status bar"
+            },
+            {
+              "type": "badge",
+              "label": "File Explorer"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": true,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "HideFileExt",
+              "kind": "dword",
+              "configKey": "hideExtensions",
+              "description": "Shows or hides known file extensions in File Explorer."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "LaunchTo",
+              "kind": "dword",
+              "configKey": "openTo",
+              "description": "Chooses whether File Explorer opens to This PC or Quick access."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Explorer navigation",
+            "accent": "#e8d48b"
+          }
+        ],
+        "changelog": "Adds reversible Windows effects: show file extensions and the File Explorer launch location, written to HKCU.",
+        "tags": [
+          "explorer",
+          "files",
+          "layout"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.explorer-tidy-1.0.0.json",
+          "sha256": "80946e111ff94b0860b2a4c5aff78e9e887a124fa51721ee0c6cf24a5ce6349c",
+          "signature": "403302c37ee52ae533042974070a260529c4e708a5dc60806f1f6432e037a15ae46df3f79823497c0a0f53e947bf38f805cd394f600f5fdaf196a2ef33d9630c",
+          "keyId": "lucent-labs-2026",
+          "size": 4618,
+          "publishedAt": "2026-11-10T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        },
+        {
+          "version": "1.1.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.explorer-tidy-1.1.0.json",
+          "sha256": "d270ef3cd87da290c0ae65f52e1451834c64ec079eca6270073415726c092fa1",
+          "signature": "344ef6f5eff8c7189c70858c8bf5bd3c652c5a0d3ac8a80644388d13eebc1b3ce25b9bf95c40ce1fc871d579e32fe2da205170da6b1a223ddfc3067bba152701",
+          "keyId": "lucent-labs-2026",
+          "size": 4676,
+          "publishedAt": "2026-12-06T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 7460,
+      "rating": 4.4,
+      "changelog": "Adds reversible Windows effects: show file extensions and the File Explorer launch location, written to HKCU."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.window-glass",
+        "name": "Window Glass",
+        "description": "Mica-like window surfaces with a controlled tint and border, built on top of Palette Weaver.",
+        "version": "1.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "window-appearance",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [
+          {
+            "id": "lucent.palette-weaver",
+            "version": "^1.0.0",
+            "optional": false
+          }
+        ],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": 0.2,
+            "max": 1,
+            "step": 0.02,
+            "placeholder": null,
+            "key": "opacity",
+            "label": "Surface opacity",
+            "type": "number",
+            "default": 0.86
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "tint",
+            "label": "Tint",
+            "type": "color",
+            "default": "#B6F09C"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "border",
+            "label": "Accent border",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": "Writes the per-user app and system light-theme flags.",
+            "options": [
+              {
+                "value": "0",
+                "label": "Dark"
+              },
+              {
+                "value": "1",
+                "label": "Light"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "appTheme",
+            "label": "Appearance",
+            "type": "select",
+            "default": "0"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Window Glass"
+            },
+            {
+              "type": "progress",
+              "label": "Surface opacity",
+              "value": "86",
+              "max": 100
+            },
+            {
+              "type": "text",
+              "value": "Mica-like surfaces with a restrained accent edge."
+            },
+            {
+              "type": "badge",
+              "label": "Window appearance"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": false,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "AppsUseLightTheme",
+              "kind": "dword",
+              "configKey": "appTheme",
+              "description": "Switches apps between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "SystemUsesLightTheme",
+              "kind": "dword",
+              "configKey": "appTheme",
+              "description": "Switches the Windows shell between the light and dark theme."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Glass window frame",
+            "accent": "#B6F09C"
+          }
+        ],
+        "changelog": "Adds a reversible light/dark Windows effect for apps and the system shell, written to HKCU.",
+        "tags": [
+          "windows",
+          "glass",
+          "mica",
+          "appearance"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.window-glass-1.0.0.json",
+          "sha256": "4ff7e1fb4c765486fd455c0f7af49be6af3313755397529238b88538ce3548e0",
+          "signature": "538d226d7adb05494f8426586a26ae0c464404f1b28f91a1b948c512897839ec47c44d7fcc427847b1c991ed2c888f89791fa481c84aaf34de7416ee7974b606",
+          "keyId": "lucent-labs-2026",
+          "size": 4178,
+          "publishedAt": "2026-11-12T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        },
+        {
+          "version": "1.1.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.window-glass-1.1.0.json",
+          "sha256": "be480d97ed09735f7a7dbf5278fa46d04812919b417255fde86fb1681e3242d1",
+          "signature": "a8315f8d38d3b7f6ebfcd541515a6d876eaa0c0ab26d59a2fd055a48bad7f83fa071834dfcaed87f7e09d8b8622fa0b4055682c8ccab34f287c79897ba29390d",
+          "keyId": "lucent-labs-2026",
+          "size": 4213,
+          "publishedAt": "2026-12-06T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": true,
+      "downloads": 11040,
+      "rating": 4.6,
+      "changelog": "Adds a reversible light/dark Windows effect for apps and the system shell, written to HKCU."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.motion-studio",
+        "name": "Motion Studio",
+        "description": "A tuned open and close curve for windows and flyouts, with a reduce-motion switch.",
+        "version": "1.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "window-animation",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "smooth",
+                "label": "Smooth"
+              },
+              {
+                "value": "snappy",
+                "label": "Snappy"
+              },
+              {
+                "value": "soft",
+                "label": "Soft"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "curve",
+            "label": "Curve",
+            "type": "select",
+            "default": "smooth"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": 80,
+            "max": 800,
+            "step": 10,
+            "placeholder": null,
+            "key": "duration",
+            "label": "Duration (ms)",
+            "type": "number",
+            "default": 220
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "reduceMotion",
+            "label": "Reduce motion",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes the per-user MinAnimate preference.",
+            "options": [
+              {
+                "value": "1",
+                "label": "Animate"
+              },
+              {
+                "value": "0",
+                "label": "No animation"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "minAnimate",
+            "label": "Window minimise/maximise animation",
+            "type": "select",
+            "default": "1"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Motion Studio"
+            },
+            {
+              "type": "text",
+              "value": "A tuned open/close curve for windows and flyouts."
+            },
+            {
+              "type": "badge",
+              "label": "Window animation"
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "text",
+              "label": "Curve",
+              "value": "cubic-bezier(0.22, 1, 0.36, 1)"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": false,
+          "registry": [
+            {
+              "key": "Control Panel\\Desktop\\WindowMetrics",
+              "value": "MinAnimate",
+              "kind": "string",
+              "configKey": "minAnimate",
+              "description": "Turns the minimise and maximise animation on or off."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Motion curve",
+            "accent": "#c9a7ff"
+          }
+        ],
+        "changelog": "Adds a reversible Windows effect for the minimise/maximise animation, written to HKCU.",
+        "tags": [
+          "animation",
+          "motion",
+          "windows"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.motion-studio-1.0.0.json",
+          "sha256": "b04ee4d5b8a754f9e926dfaaf1f5cef05092ad2ec0b31efdeb7c5982661a5d4a",
+          "signature": "0bedb40082a3be0a0cc965cd3f3d2a9529bad12eedc675c1fda0d4830d40f10e9fa1e1034ef095b09cf4c23b29255438430e8075cbf3a72828a48f8c059ed302",
+          "keyId": "lucent-labs-2026",
+          "size": 4078,
+          "publishedAt": "2026-11-14T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        },
+        {
+          "version": "1.1.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.motion-studio-1.1.0.json",
+          "sha256": "9ac018a8934d7bd44fbb7cb18f66141172237faf34b09ea457a2b63df2e95680",
+          "signature": "31ee8fba4f623696b7af25045df0cb04855da0602faf8b96f3b7efc2c126b7eed23177a2a586a6e6ded44dfe16d8807460bfe272b1558477e539810a6b268903",
+          "keyId": "lucent-labs-2026",
+          "size": 4108,
+          "publishedAt": "2026-12-06T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 6880,
+      "rating": 4.3,
+      "changelog": "Adds a reversible Windows effect for the minimise/maximise animation, written to HKCU."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.start-pinboard",
+        "name": "Start Pinboard",
+        "description": "Keep the apps you actually open close at hand with a focused Start menu list.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "start-menu",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "read:apps"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": 4,
+            "max": 60,
+            "step": 1,
+            "placeholder": null,
+            "key": "maxApps",
+            "label": "Maximum apps",
+            "type": "number",
+            "default": 16
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "showGroups",
+            "label": "Group apps",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#B6F09C"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Start Pinboard"
+            },
+            {
+              "type": "text",
+              "value": "Pin the apps you actually open."
+            },
+            {
+              "type": "list",
+              "label": "Installed apps",
+              "source": "system.apps"
+            },
+            {
+              "type": "badge",
+              "label": "Start menu"
+            }
+          ]
+        },
+        "native": null,
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "Start menu list",
+            "accent": "#B6F09C"
+          }
+        ],
+        "changelog": "First release: app list, grouping and a configurable limit.",
+        "tags": [
+          "start",
+          "apps",
+          "launcher"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.start-pinboard-1.0.0.json",
+          "sha256": "65570bc3fd64abf1e599306111964dddeb02bd26b9bca61cedd64dd5b50f3f94",
+          "signature": "9e2d5515d51ddaf882ac4400f3b5c2ed9d5f19771b3cd5444436d62fbf76805fa9dc627ea32cdea525e202c737c9d928e5641320f33c23d62e993549b7ed4500",
+          "keyId": "lucent-labs-2026",
+          "size": 2799,
+          "publishedAt": "2026-11-16T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 8120,
+      "rating": 4.5,
+      "changelog": "First release: app list, grouping and a configurable limit."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.system-pulse",
+        "name": "System Pulse",
+        "description": "A compact system monitor for CPU, memory, GPU, disk and network, with configurable density.",
+        "version": "1.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "system-monitor",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "read:system-metrics"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#B6F09C"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "placeholder": null,
+            "key": "refreshSeconds",
+            "label": "Refresh (seconds)",
+            "type": "number",
+            "default": 2
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "showGpu",
+            "label": "Show GPU",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "comfortable",
+                "label": "Comfortable"
+              },
+              {
+                "value": "compact",
+                "label": "Compact"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "density",
+            "label": "Density",
+            "type": "select",
+            "default": "comfortable"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "grid",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "System Pulse"
+            },
+            {
+              "type": "metric",
+              "label": "CPU",
+              "source": "system.metrics.cpu",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "metric",
+              "label": "Memory",
+              "source": "system.metrics.ram",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "metric",
+              "label": "GPU",
+              "source": "system.metrics.gpu",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "progress",
+              "label": "Disk used",
+              "source": "system.metrics.disk",
+              "format": "percent",
+              "max": 100
+            },
+            {
+              "type": "text",
+              "label": "Network",
+              "source": "system.metrics.network",
+              "format": "bytes"
+            },
+            {
+              "type": "badge",
+              "label": "System monitor"
+            }
+          ]
+        },
+        "native": null,
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "System Pulse grid",
+            "accent": "#B6F09C"
+          },
+          {
+            "title": "Compact density",
+            "accent": "#8fb8ff"
+          }
+        ],
+        "changelog": "Adds a disk usage bar, compact density and a configurable sampling interval.",
+        "tags": [
+          "monitor",
+          "metrics",
+          "cpu",
+          "memory",
+          "disk"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.system-pulse-1.0.0.json",
+          "sha256": "ec8f20d058f007045b50475a4b25975a6c270dc2c0d68c0cee70d305e1f5e0aa",
+          "signature": "d060929019b3068bb9abd8b476d4a3e2357432e5a460766cfeacd3960f06ca98026a14868342ee474393648fb8663fcf3ad17020c9a60c6c6b125c7beabdcd0c",
+          "keyId": "lucent-labs-2026",
+          "size": 4640,
+          "publishedAt": "2026-11-18T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        },
+        {
+          "version": "1.1.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.system-pulse-1.1.0.json",
+          "sha256": "1043cbd80b5af9063e6e1dc7918c6bbb133b596d95aa306ee88da71d68d083db",
+          "signature": "87c389def0c61777e2a2e136450faf0335a4762579565deff66bfec2fead8cb2aa1529622ebb0198a32c4d22ebf6c83a285f4f3695fd2b8caa3b81e3e2ef3b0b",
+          "keyId": "lucent-labs-2026",
+          "size": 4663,
+          "publishedAt": "2026-11-28T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": true,
+      "downloads": 22750,
+      "rating": 4.9,
+      "changelog": "Adds a disk usage bar, compact density and a configurable sampling interval."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.native.taskbar-lab",
+        "name": "Taskbar Lab (Native)",
+        "description": "Experimental native taskbar composition module. Browse-only in this build: native plugins are installable from a local folder and no injector is shipped.",
+        "version": "0.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "taskbar",
+        "type": "native",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "native:process-target"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": null,
+            "options": [
+              {
+                "value": "compact",
+                "label": "Compact"
+              },
+              {
+                "value": "regular",
+                "label": "Regular"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "density",
+            "label": "Density",
+            "type": "select",
+            "default": "compact"
+          }
+        ],
+        "entryPoint": "taskbar-lab.dll",
+        "ui": null,
+        "native": {
+          "targets": [
+            {
+              "executable": "explorer.exe",
+              "architecture": "x64",
+              "optional": false
+            }
+          ],
+          "requiresElevation": false,
+          "apiVersion": "1",
+          "description": "An explicit explorer.exe target. Protected processes and wildcard targets are rejected."
+        },
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "Native taskbar concept",
+            "accent": "#8fb8ff"
+          }
+        ],
+        "changelog": "Native modules run privileged code. This repository intentionally ships no DLL, signer or injector for native plugins.",
+        "tags": [
+          "native",
+          "taskbar",
+          "experimental"
+        ]
+      },
+      "versions": [],
+      "featured": false,
+      "downloads": 3120,
+      "rating": 3.9,
+      "changelog": "Native modules run privileged code. This repository intentionally ships no DLL, signer or injector for native plugins."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.native.start-tuner",
+        "name": "Start Tuner (Native)",
+        "description": "Prototype Start menu layout helper with explicit targets only. Browse-only: no native runtime is included in this build.",
+        "version": "0.1.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "start-menu",
+        "type": "native",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "native:process-target",
+          "native:registry-hkcu"
+        ],
+        "dependencies": [],
+        "entryPoint": "start-tuner.dll",
+        "ui": null,
+        "native": {
+          "targets": [
+            {
+              "executable": "StartMenuExperienceHost.exe",
+              "architecture": "x64",
+              "optional": false
+            }
+          ],
+          "requiresElevation": false,
+          "apiVersion": "1",
+          "description": "Targets the Start menu host explicitly. The plugin is disabled because no runtime is shipped."
+        },
+        "effects": null,
+        "screenshots": [
+          {
+            "title": "Start Tuner concept",
+            "accent": "#e8d48b"
+          }
+        ],
+        "changelog": "Native modules run privileged code. This repository intentionally ships no DLL, signer or injector for native plugins.",
+        "tags": [
+          "native",
+          "start",
+          "prototype"
+        ]
+      },
+      "versions": [],
+      "featured": false,
+      "downloads": 2210,
+      "rating": 3.6,
+      "changelog": "Native modules run privileged code. This repository intentionally ships no DLL, signer or injector for native plugins."
+    }
+  ]
+}

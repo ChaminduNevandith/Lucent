@@ -1,0 +1,159 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.window-glass",
+    "name": "Window Glass",
+    "description": "Mica-like window surfaces with a controlled tint and border, built on top of Palette Weaver.",
+    "version": "1.0.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "window-appearance",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "system:registry-hkcu"
+    ],
+    "dependencies": [
+      {
+        "id": "lucent.palette-weaver",
+        "version": "^1.0.0",
+        "optional": false
+      }
+    ],
+    "config": [
+      {
+        "description": null,
+        "options": [],
+        "min": 0.2,
+        "max": 1,
+        "step": 0.02,
+        "placeholder": null,
+        "key": "opacity",
+        "label": "Surface opacity",
+        "type": "number",
+        "default": 0.86
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "tint",
+        "label": "Tint",
+        "type": "color",
+        "default": "#B6F09C"
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "border",
+        "label": "Accent border",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": "Writes the per-user app and system light-theme flags.",
+        "options": [
+          {
+            "value": "0",
+            "label": "Dark"
+          },
+          {
+            "value": "1",
+            "label": "Light"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "appTheme",
+        "label": "Appearance",
+        "type": "select",
+        "default": "0"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Window Glass"
+        },
+        {
+          "type": "progress",
+          "label": "Surface opacity",
+          "value": "86",
+          "max": 100
+        },
+        {
+          "type": "text",
+          "value": "Mica-like surfaces with a restrained accent edge."
+        },
+        {
+          "type": "badge",
+          "label": "Window appearance"
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": false,
+      "registry": [
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "AppsUseLightTheme",
+          "kind": "dword",
+          "configKey": "appTheme",
+          "description": "Switches apps between the light and dark theme."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "SystemUsesLightTheme",
+          "kind": "dword",
+          "configKey": "appTheme",
+          "description": "Switches the Windows shell between the light and dark theme."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Glass window frame",
+        "accent": "#B6F09C"
+      }
+    ],
+    "changelog": "First release: opacity, tint and optional accent border.",
+    "tags": [
+      "windows",
+      "glass",
+      "mica",
+      "appearance"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Window Glass\"\n    },\n    {\n      \"type\": \"progress\",\n      \"label\": \"Surface opacity\",\n      \"value\": \"86\",\n      \"max\": 100\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"Mica-like surfaces with a restrained accent edge.\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"Window appearance\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}
