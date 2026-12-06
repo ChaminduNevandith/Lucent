@@ -36,7 +36,8 @@ export type WidgetKind =
   | "weather"
   | "calendar"
   | "launcher"
-  | "quick";
+  | "quick"
+  | "plugin";
 
 export interface ThemeConfig {
   mode: ThemeMode;
@@ -90,6 +91,7 @@ export interface Shortcut {
 export interface WidgetInstance {
   id: string;
   kind: WidgetKind;
+  pluginId?: string | null;
   name: string;
   enabled: boolean;
   /** Zero-based index into the monitor list returned by `get_monitors`. */

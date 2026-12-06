@@ -19,7 +19,7 @@ Windhawk source code, naming, or runtime machinery was copied.
 | Native plugin metadata, preflight and safety policy | Implemented |
 | Native plugin loading / DLL injection | **Not implemented and not shipped** |
 | DWM composition, taskbar rendering or free-form registry effects | **Not implemented** |
-| Rendering enabled plugins on the desktop / Widget Library | **Not implemented** |
+| Rendering enabled declarative widget plugins in the Widget Library / desktop | Implemented |
 
 Native plugins are deliberately metadata-only in this build. The UI reports
 `Native runtime unavailable`; it never pretends that injection happened.
@@ -27,7 +27,9 @@ Native plugins are deliberately metadata-only in this build. The UI reports
 ## What installing a plugin actually changes
 
 Installing a frontend plugin changes Lucent's plugin registry and Marketplace
-state, and nothing else.
+state. Enabled frontend plugins in the `desktop-widget` and `system-monitor`
+categories with a validated declarative view can also be added from the Widget
+Library and rendered in Lucent's desktop widget windows.
 
 Enabling a frontend plugin that declares Windows effects also writes the
 **specific, allowlisted HKCU values listed in its manifest**. Each value is
@@ -53,15 +55,16 @@ Enabling a frontend plugin still does **not**:
 - change DWM composition, acrylic/Mica materials or window rendering
 - add buttons, flyouts or overlays to the taskbar or Start menu
 - change the Start menu layout
-- add a widget to the desktop or Widget Library
-- render anywhere outside the Marketplace
+- modify the Windows shell beyond its explicitly allowlisted effects
+- execute plugin-supplied JavaScript or call arbitrary Tauri commands
 
 The category values (`taskbar`, `file-explorer`, `window-appearance`,
 `window-animation`, `start-menu`, `theme`, …) are discovery labels. A package
 becomes a real Windows change only when its manifest declares allowlisted
 `effects`; the bundled Taskbar Compact, Explorer Tidy, Window Glass and Motion
-Studio packages do. Their `view.json` is still rendered only inside the
-Marketplace preview.
+Studio packages do. Their declarative views are rendered in Marketplace
+previews; only `desktop-widget` and `system-monitor` plugins can be placed on
+the desktop.
 
 Native plugins are the only type that could change processes directly, and this
 build ships **no injector and no runtime**. Native plugins install as trusted
@@ -69,8 +72,9 @@ metadata, stay disabled, and cannot be enabled.
 
 **Bottom line:** install/validation/signatures/lifecycle/Marketplace/snapshots/
 rollback are real, and four bundled packages now make real, reversible HKCU
-changes. Broad shell customisation, native code and desktop widget rendering are
-not implemented. See "Making plugins visible" below for what remains.
+changes. Declarative plugin widgets render on the desktop; broad shell
+customisation and native code are not implemented. See "Making plugins visible"
+below for what remains.
 
 ## What a plugin is
 
@@ -478,24 +482,21 @@ Explicit non-claims:
 Allowlisted HKCU effects are implemented and are used by four bundled packages.
 What remains:
 
-1. **Render enabled frontend plugins in the Widget Library / desktop** (moderate
-   effort). Reuse the existing declarative renderer and runtime bridge outside
-   the Marketplace. This would make widget and system-monitor plugins genuinely
-   useful, but still would not change the Windows shell.
-2. **Broaden the effects surface carefully** (moderate effort). Any new key must
+1. **Broaden the effects surface carefully** (moderate effort). Any new key must
    be added to the built-in allowlist, with permitted values and an explicit
    revert path. Do not turn this into a general registry editor.
-3. **DWM/taskbar composition changes** (high effort). Real Mica/acrylic and
+2. **DWM/taskbar composition changes** (high effort). Real Mica/acrylic and
    taskbar layout changes need native Windows APIs and careful process targeting.
    They are not implemented.
-4. **Build a native runtime** (high effort, security-sensitive). DLL
+3. **Build a native runtime** (high effort, security-sensitive). DLL
    loading/injection with explicit targets and strong consent. This is
    intentionally absent today and must not be claimed until implemented and
    audited.
 
-Categories such as `start-menu`, `theme` and `desktop-widget` remain discovery
-labels beyond the allowlisted effects. A package changes Windows only through
-the effects block described above.
+Categories such as `start-menu`, `theme`, `taskbar` and `desktop-widget` do not
+by themselves change Windows. Desktop widget rendering is a Lucent surface;
+Windows modifications still require the allowlisted effects block described
+above.
 
 ## Relevant source files
 
@@ -508,6 +509,8 @@ the effects block described above.
 - `src-tauri/src/plugins/native.rs` — preflight and process-target policy
 - `src-tauri/src/plugins/trusted_keys.rs` — embedded and user trust anchors
 - `src/pages/Marketplace.tsx` — marketplace UI
+- `src/widgets/PluginWidgetView.tsx` — safe declarative rendering for desktop plugin widgets
+- `src/pages/Widgets.tsx` — built-in and installed plugin Widget Library
 - `src/components/marketplace/*` — plugin details, settings and preview renderer
 - `src/lib/pluginUi.ts` — category, permission, status and version helpers
 - `catalogue/build-catalogue.mjs` — demo catalogue and signature generator

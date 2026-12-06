@@ -25,6 +25,7 @@ import { WeatherWidget } from "./WeatherWidget";
 import { CalendarWidget } from "./CalendarWidget";
 import { LauncherWidget } from "./LauncherWidget";
 import { QuickControlsWidget } from "./QuickControlsWidget";
+import { PluginWidgetView } from "./PluginWidgetView";
 
 export function WidgetRenderer({
   instance,
@@ -50,6 +51,8 @@ export function WidgetRenderer({
       return <LauncherWidget instance={instance} preview={preview} compact={compact} />;
     case "quick":
       return <QuickControlsWidget instance={instance} compact={compact} />;
+    case "plugin":
+      return <PluginWidgetView pluginId={instance.pluginId ?? null} />;
     default:
       return null;
   }
@@ -383,6 +386,7 @@ export function WidgetGlyph({ kind, size = 16 }: { kind: WidgetKind; size?: numb
     calendar: Lucide.CalendarDays,
     launcher: Lucide.LayoutGrid,
     quick: Lucide.SlidersHorizontal,
+    plugin: Lucide.Puzzle,
   };
   const Icon = map[kind];
   return <Icon size={size} aria-label={def.name} />;

@@ -1,5 +1,5 @@
 import type { WidgetKind } from "../../types";
-import { CalendarDays, CloudSun, LayoutGrid, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, CloudSun, LayoutGrid, Puzzle, SlidersHorizontal } from "lucide-react";
 import { useClock } from "../../hooks/useSystem";
 
 /** Abstract, dependency-free miniatures for library cards. */
@@ -16,6 +16,24 @@ export function WidgetThumb({ kind }: { kind: WidgetKind }) {
         {kind === "calendar" && <CalendarThumb />}
         {kind === "launcher" && <LauncherThumb />}
         {kind === "quick" && <QuickThumb />}
+        {kind === "plugin" && <PluginThumb />}
+      </div>
+    </div>
+  );
+}
+
+function PluginThumb() {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/[0.08] text-accent/75">
+        <Puzzle size={20} strokeWidth={1.4} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 text-[8px] uppercase tracking-[0.18em] text-accent/60">
+          Declarative plugin
+        </div>
+        <div className="h-2 w-4/5 rounded-full bg-white/25" />
+        <div className="mt-1.5 h-1.5 w-3/5 rounded-full bg-white/10" />
       </div>
     </div>
   );

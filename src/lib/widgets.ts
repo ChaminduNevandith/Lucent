@@ -117,7 +117,20 @@ export const widgetCatalog: WidgetDefinition[] = [
 ];
 
 export const widgetDefinition = (kind: WidgetKind): WidgetDefinition =>
-  widgetCatalog.find((w) => w.kind === kind) ?? widgetCatalog[0];
+  kind === "plugin"
+    ? {
+        kind: "plugin",
+        name: "Plugin widget",
+        tagline: "A declarative surface",
+        description: "A view supplied as validated plugin data and rendered by Lucent.",
+        defaultWidth: 360,
+        defaultHeight: 240,
+        minWidth: 220,
+        minHeight: 120,
+        category: "utility",
+        defaultSettings: {},
+      }
+    : widgetCatalog.find((w) => w.kind === kind) ?? widgetCatalog[0];
 
 export const themePresets: ThemePreset[] = [
   {
@@ -210,6 +223,7 @@ const makeWidget = (
     calendar: { x: 1300, y: 324 },
     launcher: { x: 72, y: 620 },
     quick: { x: 1300, y: 64 },
+    plugin: { x: 480, y: 64 },
   }[kind];
   return {
     id: `${kind}-1`,

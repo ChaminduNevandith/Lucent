@@ -41,6 +41,7 @@ pub enum WidgetKind {
     Calendar,
     Launcher,
     Quick,
+    Plugin,
 }
 
 impl WidgetKind {
@@ -65,6 +66,7 @@ impl WidgetKind {
             WidgetKind::Calendar => "Almanac",
             WidgetKind::Launcher => "Dock",
             WidgetKind::Quick => "Switches",
+            WidgetKind::Plugin => "Plugin",
         }
     }
 
@@ -78,6 +80,7 @@ impl WidgetKind {
             WidgetKind::Calendar => (340, 340, 260, 260),
             WidgetKind::Launcher => (420, 180, 300, 140),
             WidgetKind::Quick => (300, 260, 240, 200),
+            WidgetKind::Plugin => (360, 240, 220, 120),
         }
     }
 
@@ -90,6 +93,7 @@ impl WidgetKind {
             WidgetKind::Calendar => (1300, 324),
             WidgetKind::Launcher => (72, 620),
             WidgetKind::Quick => (1300, 64),
+            WidgetKind::Plugin => (480, 64),
         }
     }
 
@@ -130,6 +134,7 @@ impl WidgetKind {
                 "showLinks": true,
                 "links": ["network", "bluetooth", "power", "display"]
             }),
+            WidgetKind::Plugin => json!({}),
         };
         value.as_object().cloned().unwrap_or_default()
     }
@@ -229,6 +234,8 @@ pub struct Shortcut {
 pub struct WidgetInstance {
     pub id: String,
     pub kind: WidgetKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_id: Option<String>,
     pub name: String,
     pub enabled: bool,
     pub monitor: usize,
@@ -356,6 +363,7 @@ pub fn make_widget(kind: WidgetKind, enabled: bool, id: Option<String>) -> Widge
     WidgetInstance {
         id: id.unwrap_or_else(|| format!("{}-1", kind_key(kind))),
         kind,
+        plugin_id: None,
         name: kind.name().into(),
         enabled,
         monitor: 0,
@@ -380,6 +388,42 @@ pub fn kind_key(kind: WidgetKind) -> &'static str {
         WidgetKind::Calendar => "calendar",
         WidgetKind::Launcher => "launcher",
         WidgetKind::Quick => "quick",
+        WidgetKind::Plugin => "plugin",
+    }
+}
+
+#[cfg(test)]
+mod plugin_widget_tests {
+    use super::*;
+
+    #[test]
+    fn plugin_widget_round_trips_and_legacy_widgets_default_plugin_id() {
+        let plugin_widget = WidgetInstance {
+            id: "plugin-lucent-chrono-orb-1".into(),
+            kind: WidgetKind::Plugin,
+            plugin_id: Some("lucent.chrono-orb".into()),
+            name: "Chrono Orb".into(),
+            enabled: true,
+            monitor: 0,
+            x: 72,
+            y: 64,
+            width: 360,
+            height: 240,
+            desktop_level: true,
+            always_on_top: false,
+            click_through: false,
+            opacity: 1.0,
+            settings: Map::new(),
+        };
+        let serialized = serde_json::to_value(&plugin_widget).unwrap();
+        let restored: WidgetInstance = serde_json::from_value(serialized).unwrap();
+        assert_eq!(restored.plugin_id.as_deref(), Some("lucent.chrono-orb"));
+        assert_eq!(restored.kind, WidgetKind::Plugin);
+
+        let mut legacy = serde_json::to_value(make_widget(WidgetKind::Clock, false, None)).unwrap();
+        legacy.as_object_mut().unwrap().remove("pluginId");
+        let restored: WidgetInstance = serde_json::from_value(legacy).unwrap();
+        assert!(restored.plugin_id.is_none());
     }
 }
 

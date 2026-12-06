@@ -34,6 +34,7 @@ export function WidgetConfigurator() {
   const update = useConfigStore((s) => s.update);
   const replace = useConfigStore((s) => s.replace);
   const toast = useUiStore((s) => s.toast);
+  const setPage = useUiStore((s) => s.setPage);
   const monitors = useMonitors();
   const instance = config.widgets.find((w) => w.id === selected);
 
@@ -310,6 +311,25 @@ export function WidgetConfigurator() {
             {instance.kind === "calendar" && <CalendarSettings instance={instance} set={setSetting} />}
             {instance.kind === "launcher" && <LauncherSettings instance={instance} />}
             {instance.kind === "quick" && <QuickSettings instance={instance} set={setSetting} />}
+            {instance.kind === "plugin" && (
+              <div className="space-y-3 rounded-xl border border-[var(--line)] bg-white/[0.025] p-3">
+                <p className="text-[11px] leading-relaxed text-muted">
+                  This view is supplied as validated plugin data. Configure plugin-specific
+                  options from the Marketplace; size, placement and desktop behavior are managed
+                  here.
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setPage("marketplace");
+                    openDrawer(null);
+                  }}
+                >
+                  Open Marketplace
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

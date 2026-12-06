@@ -73,6 +73,8 @@ export const commands = {
   setWidgetEnabled: (id: string, enabled: boolean) =>
     call<import("../types").AppConfig>("set_widget_enabled", { id, enabled }),
   addWidget: (kind: string) => call<import("../types").AppConfig>("add_widget", { kind }),
+  addPluginWidget: (pluginId: string) =>
+    call<import("../types").AppConfig>("add_plugin_widget", { pluginId }),
   removeWidget: (id: string) => call<import("../types").AppConfig>("remove_widget", { id }),
   openWidgetSettings: (id: string) => call<void>("open_widget_settings", { id }),
   setWallpaper: (path: string) =>

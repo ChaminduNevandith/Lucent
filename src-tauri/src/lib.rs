@@ -41,7 +41,8 @@ use media::MediaService;
 use models::*;
 use monitor::MetricsService;
 use plugins::types::{
-    InstallResult, NativePreflightReport, PluginRuntimeData, PluginSnapshotState, ValidationReport,
+    InstallResult, NativePreflightReport, PluginCategory, PluginRuntimeData, PluginSnapshotState,
+    PluginType, ValidationReport,
 };
 use plugins::PluginService;
 
@@ -637,6 +638,81 @@ async fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     let id = config::next_widget_id(&config, kind);
     config.widgets.push(make_widget(kind, true, Some(id)));
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+fn add_plugin_widget(app: AppHandle, plugin_id: String) -> Result<AppConfig, String> {
+    let plugin_state = app.state::<AppState>().plugins.snapshot_state();
+    let plugin = plugin_state
+        .installed
+        .into_iter()
+        .find(|plugin| plugin.manifest.id == plugin_id)
+        .ok_or_else(|| format!("Plugin '{plugin_id}' is not installed."))?;
+    if !plugin.enabled || plugin.status != plugins::types::PluginStatus::Ready {
+        return Err(format!(
+            "Plugin '{}' must be enabled and ready to add it as a widget.",
+            plugin.manifest.name
+        ));
+    }
+    if plugin.manifest.plugin_type != PluginType::Frontend {
+        return Err("Only declarative frontend plugins can be added as desktop widgets.".into());
+    }
+    if !matches!(
+        plugin.manifest.category,
+        PluginCategory::DesktopWidget | PluginCategory::SystemMonitor
+    ) {
+        return Err(
+            "Only desktop-widget and system-monitor plugins can be added to the Widget Library."
+                .into(),
+        );
+    }
+    if !plugin.ui.as_ref().is_some_and(|ui| !ui.elements.is_empty()) {
+        return Err(format!(
+            "Plugin '{}' does not provide a renderable widget view.",
+            plugin.manifest.name
+        ));
+    }
+
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    if let Some(existing) = config
+        .widgets
+        .iter_mut()
+        .find(|widget| widget.plugin_id.as_deref() == Some(plugin_id.as_str()))
+    {
+        existing.enabled = true;
+        return save_config_inner(&app, config);
+    }
+
+    let kind = WidgetKind::Plugin;
+    let (width, height, _, _) = kind.size();
+    let (x, y) = kind.position();
+    let slug = config::slug(&plugin_id);
+    let mut index = 1;
+    let id = loop {
+        let candidate = format!("plugin-{slug}-{index}");
+        if !config.widgets.iter().any(|widget| widget.id == candidate) {
+            break candidate;
+        }
+        index += 1;
+    };
+    config.widgets.push(WidgetInstance {
+        id,
+        kind,
+        plugin_id: Some(plugin_id),
+        name: plugin.manifest.name,
+        enabled: true,
+        monitor: 0,
+        x,
+        y,
+        width,
+        height,
+        desktop_level: true,
+        always_on_top: false,
+        click_through: false,
+        opacity: 1.0,
+        settings: kind.default_settings(),
+    });
     save_config_inner(&app, config)
 }
 
@@ -1653,6 +1729,7 @@ pub fn run() {
             set_wallpaper_restore_on_startup,
             set_widget_enabled,
             add_widget,
+            add_plugin_widget,
             remove_widget,
             set_performance_mode,
             apply_preset,
