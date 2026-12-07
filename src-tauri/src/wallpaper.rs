@@ -34,6 +34,26 @@ pub fn validate_video_path(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+pub fn authorize_saved_videos(app: &AppHandle, paths: &[String]) -> Result<(), String> {
+    let mut failures = Vec::new();
+    for path in paths {
+        if validate_video_path(path).is_err() {
+            continue;
+        }
+        if let Err(error) = app.asset_protocol_scope().allow_file(path) {
+            failures.push(format!("{path}: {error}"));
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Could not authorize saved wallpaper previews: {}",
+            failures.join("; ")
+        ))
+    }
+}
+
 pub fn sync(app: &AppHandle) -> Result<(), String> {
     let wallpaper = app
         .state::<AppState>()

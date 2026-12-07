@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { FolderOpen, Monitor, Pause, Play, Square, Trash2, Video } from "lucide-react";
 import { useConfig, useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
@@ -17,14 +18,25 @@ export function WallpaperPage() {
   const toast = useUiStore((state) => state.toast);
   const monitors = useMonitors();
   const [busy, setBusy] = useState(false);
+  const [unavailablePreviews, setUnavailablePreviews] = useState<string[]>([]);
+  const [previewingPath, setPreviewingPath] = useState<string | null>(null);
+  const previewRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const wallpaper = config.wallpaper;
   const fileName = wallpaper.videoPath?.split(/[\\/]/).pop() ?? null;
+  const savedVideos = Array.from(
+    new Set([
+      ...wallpaper.savedVideos,
+      ...(wallpaper.videoPath ? [wallpaper.videoPath] : []),
+    ]),
+  );
 
   const applyVideo = async () => {
     if (!isTauri()) {
       toast("Choose a video in Lucent", "The native file picker is available in the desktop app.", "error");
       return;
     }
+    Object.values(previewRefs.current).forEach((video) => video?.pause());
+    setPreviewingPath(null);
     setBusy(true);
     try {
       const selected = await open({
@@ -45,6 +57,8 @@ export function WallpaperPage() {
   };
 
   const applySavedVideo = async (path: string) => {
+    Object.values(previewRefs.current).forEach((video) => video?.pause());
+    setPreviewingPath(null);
     setBusy(true);
     try {
       const next = await commands.setWallpaper(path);
@@ -59,6 +73,10 @@ export function WallpaperPage() {
 
   const removeSavedVideo = async (path: string) => {
     const wasActive = wallpaper.videoPath?.toLowerCase() === path.toLowerCase();
+    if (previewingPath === path) {
+      previewRefs.current[path]?.pause();
+      setPreviewingPath(null);
+    }
     setBusy(true);
     try {
       const next = await commands.removeSavedWallpaper(path);
@@ -90,6 +108,22 @@ export function WallpaperPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const togglePreview = (path: string) => {
+    const video = previewRefs.current[path];
+    if (!video) return;
+    if (previewingPath === path) {
+      video.pause();
+      setPreviewingPath(null);
+      return;
+    }
+    Object.values(previewRefs.current).forEach((otherVideo) => otherVideo?.pause());
+    setPreviewingPath(path);
+    void video.play().catch(() => {
+      setUnavailablePreviews((paths) => (paths.includes(path) ? paths : [...paths, path]));
+      setPreviewingPath(null);
+    });
   };
 
   const setRestoreOnStartup = async (restoreOnStartup: boolean) => {
@@ -210,52 +244,110 @@ export function WallpaperPage() {
         <SectionHeader
           eyebrow="Library"
           title="Saved wallpapers"
-          description="Choose a saved video to apply it to your Windows desktop."
+          description="Videos you choose are saved here, each with its own looping preview."
         />
-        {wallpaper.savedVideos.length === 0 ? (
-          <p className="mt-4 text-[10px] text-faint">
-            No saved wallpapers yet. Add a video above to save it here.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-2">
-            {wallpaper.savedVideos.map((path) => {
-              const isCurrent = wallpaper.videoPath?.toLowerCase() === path.toLowerCase();
-              const savedFileName = path.split(/[\\/]/).pop() || path;
+        {savedVideos.length > 0 ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {savedVideos.map((path) => {
+              const active = wallpaper.videoPath === path;
+              const previewUnavailable = unavailablePreviews.includes(path);
+              const isPreviewing = previewingPath === path;
+              const previewSrc = isTauri() ? convertFileSrc(path) : undefined;
+              const name = path.split(/[\\/]/).pop() ?? path;
+
               return (
-                <div
+                <article
                   key={path}
-                  className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-white/[0.02] p-3"
+                  className="overflow-hidden rounded-xl border border-[var(--line)] bg-white/[0.02]"
                 >
-                  <Video size={15} className="shrink-0 text-accent/80" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-medium">{savedFileName}</p>
-                    <p className="truncate text-[9px] text-faint">{path}</p>
+                  <div className="relative aspect-video overflow-hidden bg-black/40">
+                    {previewSrc && !previewUnavailable ? (
+                      <video
+                        ref={(video) => {
+                          previewRefs.current[path] = video;
+                        }}
+                        src={previewSrc}
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        aria-hidden="true"
+                        className="h-full w-full object-cover"
+                        onLoadedData={() =>
+                          setUnavailablePreviews((paths) => paths.filter((item) => item !== path))
+                        }
+                        onError={() =>
+                          setUnavailablePreviews((paths) =>
+                            paths.includes(path) ? paths : [...paths, path],
+                          )
+                        }
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-faint">
+                        <Video size={24} />
+                      </div>
+                    )}
+                    {previewUnavailable && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-3 text-center text-[11px] text-muted">
+                        Preview unavailable
+                      </div>
+                    )}
+                    {active && (
+                      <span className="absolute left-2 top-2 rounded-full border border-accent/25 bg-black/65 px-2 py-1 text-[9px] uppercase tracking-[0.12em] text-accent">
+                        Selected
+                      </span>
+                    )}
+                    {previewSrc && !previewUnavailable && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="absolute bottom-2 left-2 bg-black/70"
+                        aria-label={`${isPreviewing ? "Pause" : "Play"} preview for ${name}`}
+                        onClick={() => togglePreview(path)}
+                      >
+                        {isPreviewing ? <Pause size={12} /> : <Play size={12} />}
+                        {isPreviewing ? "Pause preview" : "Preview"}
+                      </Button>
+                    )}
                   </div>
-                  <Button
-                    variant={isCurrent ? "primary" : "secondary"}
-                    size="sm"
-                    disabled={busy || isCurrent}
-                    onClick={() => void applySavedVideo(path)}
-                  >
-                    {isCurrent ? "Current" : "Apply"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    aria-label={`Remove ${savedFileName} from saved wallpapers`}
-                    onClick={() => void removeSavedVideo(path)}
-                  >
-                    <Trash2 size={13} /> Remove
-                  </Button>
-                </div>
+                  <div className="flex items-center justify-between gap-3 p-3">
+                    <p className="min-w-0 truncate text-[11px] font-medium" title={name}>
+                      {name}
+                    </p>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant={active ? "secondary" : "primary"}
+                        size="sm"
+                        disabled={busy || active}
+                        onClick={() => void applySavedVideo(path)}
+                      >
+                        {active ? "Selected" : "Use"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${name} from saved wallpapers`}
+                        title="Remove from saved wallpapers"
+                        disabled={busy}
+                        onClick={() => void removeSavedVideo(path)}
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    </div>
+                  </div>
+                </article>
               );
             })}
           </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-dashed border-[var(--line)] px-6 py-10 text-center">
+            <Video size={20} className="mx-auto text-faint" />
+            <p className="mt-3 text-[12px] font-medium">No saved wallpapers yet</p>
+            <p className="mt-1 text-[10px] text-muted">
+              Choose a video above to apply it and add it to your library.
+            </p>
+          </div>
         )}
-        <p className="mt-3 text-[9px] text-faint">
-          Removing a wallpaper only removes it from Lucent’s library; the original video file stays on your computer.
-        </p>
       </Panel>
 
       <Panel className="p-4">

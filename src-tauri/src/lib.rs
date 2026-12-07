@@ -688,6 +688,9 @@ async fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String
         .to_string_lossy()
         .into_owned();
     wallpaper::validate_video_path(&path)?;
+    app.asset_protocol_scope()
+        .allow_file(&path)
+        .map_err(|error| format!("Could not authorize the wallpaper preview: {error}"))?;
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     if !config
         .wallpaper
@@ -729,7 +732,6 @@ async fn remove_saved_wallpaper(app: AppHandle, path: String) -> Result<AppConfi
         config.wallpaper.enabled = false;
         config.wallpaper.paused = false;
     }
-
     save_config_inner(&app, config)
 }
 
@@ -1812,6 +1814,14 @@ pub fn run() {
         .setup(|app| {
             diag::init(app.handle());
             let mut config = config::load(app.handle());
+            if let Err(error) =
+                wallpaper::authorize_saved_videos(app.handle(), &config.wallpaper.saved_videos)
+            {
+                crate::diag::log(
+                    app.handle(),
+                    &format!("wallpaper previews unavailable: {error}"),
+                );
+            }
             if config.wallpaper.enabled && !config.wallpaper.restore_on_startup {
                 config.wallpaper.enabled = false;
                 config.wallpaper.paused = false;
