@@ -265,8 +265,10 @@ html[data-animations="on"].window-leaving #root {
 
 .wallpaper-video {
   display: block;
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
   object-fit: cover;
   background: #000;
 }

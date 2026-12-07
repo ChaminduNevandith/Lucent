@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 use windows::core::{w, BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongW, GetWindowRect,
+    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongW, GetWindowRect, IsWindowVisible,
     SendMessageTimeoutW, SetParent, SetWindowLongW, SetWindowPos, GWL_STYLE, HWND_BOTTOM,
     SMTO_NORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     WS_CHILD, WS_POPUP,
@@ -82,6 +82,7 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
         return Err("Windows did not report any displays.".into());
     }
     let (host, use_progman_fallback) = find_wallpaper_host(&monitors)?;
+    crate::diag::log(app, &format!("wallpaper host selected: hwnd={:?}, progman_fallback={use_progman_fallback}", host.0));
     let mut active_labels = HashSet::new();
 
     for monitor in &monitors {
@@ -93,6 +94,7 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
             create_wallpaper_window(app, &label, monitor)?
         };
         attach_to_desktop(&window, host, monitor, use_progman_fallback)?;
+        crate::diag::log(app, &format!("wallpaper attached: display={}, window={:?}", monitor.index, window.hwnd().ok().map(|handle| handle.0)));
     }
 
     close_wallpaper_windows(app, &active_labels)
@@ -103,6 +105,7 @@ pub fn start_recovery(app: AppHandle) -> Result<(), String> {
         .name("lucent-wallpaper-recovery".into())
         .spawn(move || {
             let mut last_error: Option<String> = None;
+            let mut was_healthy = false;
             loop {
                 thread::sleep(Duration::from_secs(3));
                 let active = app
@@ -114,8 +117,23 @@ pub fn start_recovery(app: AppHandle) -> Result<(), String> {
                     .enabled;
                 if !active {
                     last_error = None;
+                    was_healthy = false;
                     continue;
                 }
+                // A healthy wallpaper must not be reparented or reordered on
+                // every poll; doing so can place it behind Explorer's background.
+                if wallpaper_windows_healthy(&app) {
+                    if !was_healthy {
+                        crate::diag::log(&app, "wallpaper recovery: windows attached to desktop");
+                    }
+                    was_healthy = true;
+                    last_error = None;
+                    continue;
+                }
+                if was_healthy {
+                    crate::diag::log(&app, "wallpaper recovery: desktop attachment lost");
+                }
+                was_healthy = false;
                 match sync(&app) {
                     Ok(()) => last_error = None,
                     Err(error) => {
@@ -130,6 +148,23 @@ pub fn start_recovery(app: AppHandle) -> Result<(), String> {
         })
         .map(|_| ())
         .map_err(|error| format!("Could not start wallpaper recovery: {error}"))
+}
+
+fn wallpaper_windows_healthy(app: &AppHandle) -> bool {
+    let monitors = crate::get_monitors();
+    !monitors.is_empty() && monitors.iter().all(|monitor| {
+        let Some(window) = app.get_webview_window(&wallpaper_label(monitor.index)) else {
+            return false;
+        };
+        let Ok(raw) = window.hwnd() else {
+            return false;
+        };
+        let hwnd = HWND(raw.0);
+        let Ok(parent) = (unsafe { GetParent(hwnd) }) else {
+            return false;
+        };
+        window_covers_monitors(parent, &monitors)
+    })
 }
 
 fn wallpaper_label(index: usize) -> String {
@@ -188,6 +223,21 @@ fn attach_to_desktop(
         GetWindowRect(host, &mut host_rect)
             .map_err(|error| format!("Could not read the desktop wallpaper host: {error}"))?;
     }
+    crate::diag::log(
+        &window.app_handle(),
+        &format!(
+            "wallpaper geometry: display={} monitor=({},{} {}x{}) host=({},{} {}x{})",
+            monitor.index,
+            monitor.x,
+            monitor.y,
+            monitor.width,
+            monitor.height,
+            host_rect.left,
+            host_rect.top,
+            host_rect.right - host_rect.left,
+            host_rect.bottom - host_rect.top
+        ),
+    );
 
     let already_parented = unsafe {
         GetParent(hwnd)
@@ -195,12 +245,13 @@ fn attach_to_desktop(
             .unwrap_or(false)
     };
     let mut current_rect = RECT::default();
+    let edge_bleed = 3;
     let bounds_match = unsafe {
         GetWindowRect(hwnd, &mut current_rect).is_ok()
-            && current_rect.left == monitor.x
-            && current_rect.top == monitor.y
-            && current_rect.right == monitor.x + monitor.width as i32
-            && current_rect.bottom == monitor.y + monitor.height as i32
+            && current_rect.left == monitor.x - edge_bleed
+            && current_rect.top == monitor.y - edge_bleed
+            && current_rect.right == monitor.x + monitor.width as i32 + edge_bleed
+            && current_rect.bottom == monitor.y + monitor.height as i32 + edge_bleed
     };
     if already_parented && bounds_match {
         unsafe {
@@ -235,10 +286,10 @@ fn attach_to_desktop(
         SetWindowPos(
             hwnd,
             use_progman_fallback.then_some(HWND_BOTTOM),
-            monitor.x - host_rect.left,
-            monitor.y - host_rect.top,
-            monitor.width as i32,
-            monitor.height as i32,
+            monitor.x - host_rect.left - edge_bleed,
+            monitor.y - host_rect.top - edge_bleed,
+            monitor.width as i32 + edge_bleed * 2,
+            monitor.height as i32 + edge_bleed * 2,
             flags,
         )
         .map_err(|error| format!("Could not position wallpaper on a display: {error}"))?;
@@ -251,14 +302,6 @@ fn find_wallpaper_host(monitors: &[MonitorInfo]) -> Result<(HWND, bool), String>
         FindWindowW(w!("Progman"), PCWSTR::null())
             .map_err(|error| format!("Could not locate the Windows desktop: {error}"))?
     };
-    request_workerw(program_manager, WPARAM(0), LPARAM(0));
-    if let Some(host) =
-        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
-    {
-        return Ok((host, false));
-    }
-
-    request_workerw(program_manager, WPARAM(0xD), LPARAM(1));
     if let Some(host) =
         find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
     {
@@ -269,9 +312,42 @@ fn find_wallpaper_host(monitors: &[MonitorInfo]) -> Result<(HWND, bool), String>
         return Ok((host, false));
     }
 
-    // Progman is the bottom-most desktop layer. Parenting there keeps the
-    // wallpaper behind desktop icons. It also works while Explorer has not
-    // exposed a SHELLDLL_DefView layer, which happens during shell restarts.
+    // Some Explorer builds keep the icon view on Progman and never expose a
+    // separate WorkerW. A child at the bottom of the icon view is painted
+    // beneath its ListView instead of beneath Progman's wallpaper surface.
+    if let Ok(icon_view) = unsafe {
+        FindWindowExW(Some(program_manager), None, w!("SHELLDLL_DefView"), PCWSTR::null())
+    } {
+        if window_covers_monitors(icon_view, monitors) {
+            return Ok((icon_view, true));
+        }
+    }
+
+    // Recovery calls this every three seconds. Asking Explorer to spawn a
+    // WorkerW on every pass can put a new desktop layer over our video.
+    request_workerw(program_manager, WPARAM(0), LPARAM(0));
+    if let Some(host) =
+        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
+    {
+        return Ok((host, false));
+    }
+    if let Some(host) = find_covering_workerw(monitors) {
+        return Ok((host, false));
+    }
+
+    request_workerw(program_manager, WPARAM(0xD), LPARAM(1));
+    request_workerw(program_manager, WPARAM(0xD), LPARAM(0));
+    thread::sleep(Duration::from_millis(150));
+    if let Some(host) =
+        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
+    {
+        return Ok((host, false));
+    }
+    if let Some(host) = find_covering_workerw(monitors) {
+        return Ok((host, false));
+    }
+
+    // Last resort while Explorer is starting and the icon view is unavailable.
     if window_covers_monitors(program_manager, monitors) {
         return Ok((program_manager, true));
     }
@@ -296,7 +372,10 @@ fn find_covering_workerw(monitors: &[MonitorInfo]) -> Option<HWND> {
     let mut previous = None;
     loop {
         let window = unsafe { FindWindowExW(None, previous, w!("WorkerW"), PCWSTR::null()).ok()? };
-        if window_covers_monitors(window, monitors) {
+        if unsafe { IsWindowVisible(window).as_bool() }
+            && window_covers_monitors(window, monitors)
+            && unsafe { FindWindowExW(Some(window), None, w!("SHELLDLL_DefView"), PCWSTR::null()).is_err() }
+        {
             return Some(window);
         }
         previous = Some(window);
