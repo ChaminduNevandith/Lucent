@@ -6,6 +6,18 @@ import type { AppConfig, ThemePreset, WidgetDefinition, WidgetKind } from "../ty
  */
 export const widgetCatalog: WidgetDefinition[] = [
   {
+    kind: "weekday",
+    name: "Weekday",
+    tagline: "The day at a glance",
+    description: "A clean, oversized weekday label with three font choices.",
+    defaultWidth: 420,
+    defaultHeight: 110,
+    minWidth: 240,
+    minHeight: 70,
+    category: "time",
+    defaultSettings: { dayFont: "geometric", fontSize: 10, letterSpacing: 0.18, textColor: "#ffffff", showFullDate: false, surfaceStyle: "transparent", backgroundColor: "#1a1d24" },
+  },
+  {
     kind: "clock",
     name: "Tempo",
     tagline: "A quiet point in time",
@@ -89,8 +101,8 @@ export const widgetCatalog: WidgetDefinition[] = [
     tagline: "Your apps, one gesture away",
     description:
       "Pinned Windows Start Menu applications with search, grouping and launch support.",
-    defaultWidth: 420,
-    defaultHeight: 180,
+    defaultWidth: 460,
+    defaultHeight: 210,
     minWidth: 300,
     minHeight: 140,
     category: "utility",
@@ -133,6 +145,17 @@ export const widgetDefinition = (kind: WidgetKind): WidgetDefinition =>
     : widgetCatalog.find((w) => w.kind === kind) ?? widgetCatalog[0];
 
 export const themePresets: ThemePreset[] = [
+  {
+    key: "aqua",
+    name: "Aqua",
+    tagline: "macOS-inspired glass and dock",
+    accent: "#007AFF",
+    mode: "light",
+    opacity: 0.72,
+    blur: 26,
+    widgetStyle: "glass",
+    fontFamily: "Segoe UI Variable",
+  },
   {
     key: "lumen",
     name: "Lumen",
@@ -217,6 +240,7 @@ const makeWidget = (
   const def = widgetDefinition(kind);
   const defaults = {
     clock: { x: 72, y: 64 },
+    weekday: { x: 800, y: 64 },
     system: { x: 72, y: 276 },
     media: { x: 72, y: 620 },
     weather: { x: 1300, y: 64 },
@@ -281,6 +305,7 @@ export const fallbackConfig: AppConfig = {
   folderBackgrounds: {},
   widgets: [
     makeWidget("clock", { enabled: true }),
+    makeWidget("weekday"),
     makeWidget("system"),
     makeWidget("media"),
     makeWidget("weather"),

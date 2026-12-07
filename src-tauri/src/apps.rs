@@ -1,13 +1,19 @@
 //! Start Menu discovery and ShellExecute launching.
 
-use std::collections::hash_map::DefaultHasher;
+use std::collections::{hash_map::DefaultHasher, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
 
+use base64::Engine;
 use windows::core::{HSTRING, PCWSTR};
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, SelectObject, BITMAPINFO, BI_RGB, DIB_RGB_COLORS, HGDIOBJ};
+use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED};
+use windows::Win32::UI::Shell::{SHGetFileInfoW, SHParseDisplayName, ShellExecuteW, SHFILEINFOW, SHGFI_ICON, SHGFI_PIDL};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+use windows::Win32::UI::WindowsAndMessaging::{DrawIconEx, DestroyIcon, DI_NORMAL, SW_SHOWNORMAL};
 
 use crate::models::AppEntry;
 
@@ -34,9 +40,102 @@ impl AppsService {
                 return cached.clone();
             }
         }
-        let apps = scan_start_menu();
+        let apps = scan_installed_apps();
         *self.cache.lock().unwrap() = Some(apps.clone());
         apps
+    }
+}
+
+fn scan_installed_apps() -> Vec<AppEntry> {
+    // Get-StartApps includes desktop and packaged apps, unlike a Start Menu
+    // folder walk. Keep the folder scan as a fallback for missing entries.
+    let script = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); @(Get-StartApps | Select-Object Name,AppID) | ConvertTo-Json -Compress";
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .output();
+    let mut entries = Vec::new();
+    if let Ok(output) = output {
+        if output.status.success() {
+            if let Ok(items) = serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout) {
+                for item in items {
+                    let Some(name) = item.get("Name").and_then(|v| v.as_str()) else { continue };
+                    let Some(application_id) = item.get("AppID").and_then(|v| v.as_str()) else { continue };
+                    let name = name.trim();
+                    if name.is_empty() || application_id.is_empty() || is_non_app(name, application_id) { continue; }
+                    let path = format!("shell:AppsFolder\\{application_id}");
+                    entries.push(AppEntry { id: app_id(&path), name: name.into(), path: path.clone(), group: "Installed apps".into(), icon: icon_for(&path) });
+                }
+            }
+        }
+    }
+    let mut names: HashSet<String> = entries.iter().map(|app| app.name.to_lowercase()).collect();
+    for app in scan_start_menu() {
+        if names.insert(app.name.to_lowercase()) { entries.push(app); }
+    }
+    entries.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    entries
+}
+
+fn is_non_app(name: &str, app_id: &str) -> bool {
+    let lower = name.to_lowercase();
+    let id = app_id.to_lowercase();
+    ["uninstall", "readme", "help", "manual", "website", "license", "documentation"].iter().any(|word| lower.contains(word))
+        || [".chm", ".pdf", ".txt", ".url", ".html"].iter().any(|ext| id.ends_with(ext))
+}
+
+fn icon_for(path: &str) -> Option<String> {
+    unsafe {
+        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
+        let name = HSTRING::from(path);
+        let parsed = SHParseDisplayName(PCWSTR(name.as_ptr()), None::<&windows::Win32::System::Com::IBindCtx>, &mut pidl, 0, None).is_ok();
+        let mut info = SHFILEINFOW::default();
+        let icon_found = if parsed {
+            SHGetFileInfoW(PCWSTR(pidl as *const u16), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), std::mem::size_of::<SHFILEINFOW>() as u32, SHGFI_PIDL | SHGFI_ICON) != 0
+        } else { false };
+        if !pidl.is_null() { CoTaskMemFree(Some(pidl as _)); }
+        let result = if icon_found { icon_to_data_url(info.hIcon) } else { None };
+        if icon_found { let _ = DestroyIcon(info.hIcon); }
+        if initialized { CoUninitialize(); }
+        result
+    }
+}
+
+fn icon_to_data_url(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<String> {
+    unsafe {
+        const SIZE: usize = 32;
+        let dc = CreateCompatibleDC(None);
+        if dc.0.is_null() { return None; }
+        let mut bitmap_info = BITMAPINFO::default();
+        bitmap_info.bmiHeader.biSize = std::mem::size_of_val(&bitmap_info.bmiHeader) as u32;
+        bitmap_info.bmiHeader.biWidth = SIZE as i32;
+        bitmap_info.bmiHeader.biHeight = -(SIZE as i32);
+        bitmap_info.bmiHeader.biPlanes = 1;
+        bitmap_info.bmiHeader.biBitCount = 32;
+        bitmap_info.bmiHeader.biCompression = BI_RGB.0;
+        let mut pixels = std::ptr::null_mut();
+        let Ok(bitmap) = CreateDIBSection(Some(dc), &bitmap_info, DIB_RGB_COLORS, &mut pixels, None, 0) else { let _ = DeleteDC(dc); return None; };
+        let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+        let drawn = DrawIconEx(dc, 0, 0, icon, SIZE as i32, SIZE as i32, 0, None, DI_NORMAL).is_ok();
+        let mut rgba = vec![0u8; SIZE * SIZE * 4];
+        if drawn && !pixels.is_null() {
+            let bgra = std::slice::from_raw_parts(pixels as *const u8, rgba.len());
+            for (source, target) in bgra.chunks_exact(4).zip(rgba.chunks_exact_mut(4)) {
+                target.copy_from_slice(&[source[2], source[1], source[0], source[3]]);
+            }
+        }
+        SelectObject(dc, old);
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        let _ = DeleteDC(dc);
+        if !drawn { return None; }
+        let mut png_data = Vec::new();
+        let mut encoder = png::Encoder::new(&mut png_data, SIZE as u32, SIZE as u32);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().ok()?;
+        writer.write_image_data(&rgba).ok()?;
+        drop(writer);
+        Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png_data)))
     }
 }
 
@@ -81,7 +180,7 @@ fn walk(root: &Path, dir: &Path, depth: usize, entries: &mut Vec<AppEntry>) {
             .extension()
             .and_then(|ext| ext.to_str())
             .unwrap_or_default();
-        if !extension.eq_ignore_ascii_case("lnk") && !extension.eq_ignore_ascii_case("url") {
+        if !extension.eq_ignore_ascii_case("lnk") {
             continue;
         }
         let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
@@ -104,11 +203,13 @@ fn walk(root: &Path, dir: &Path, depth: usize, entries: &mut Vec<AppEntry>) {
             .unwrap_or("Apps")
             .to_string();
         let path_string = path.to_string_lossy().to_string();
+        let icon = icon_for(&path_string);
         entries.push(AppEntry {
             id: app_id(&path_string),
             name: name.to_string(),
             path: path_string,
             group,
+            icon,
         });
     }
 }
@@ -124,7 +225,7 @@ pub fn launch(path: &str) -> Result<(), String> {
     if path.is_empty() {
         return Err("No application path was provided.".into());
     }
-    if !Path::new(path).exists() {
+    if !path.starts_with("shell:AppsFolder\\") && !Path::new(path).exists() {
         return Err(format!("The shortcut no longer exists: {path}"));
     }
     let operation = HSTRING::from("open");

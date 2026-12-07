@@ -297,6 +297,17 @@ pub fn slug(value: &str) -> String {
 
 pub fn preset(key: &str) -> Option<ThemePreset> {
     let preset = match key {
+        "aqua" => ThemePreset {
+            key: "aqua".into(),
+            name: "Aqua".into(),
+            tagline: "macOS-inspired glass and dock".into(),
+            accent: "#007AFF".into(),
+            mode: ThemeMode::Light,
+            opacity: 0.72,
+            blur: 26.0,
+            widget_style: WidgetStyle::Glass,
+            font_family: Some("Segoe UI Variable".into()),
+        },
         "lumen" => ThemePreset {
             key: "lumen".into(),
             name: "Lumen".into(),
@@ -375,6 +386,9 @@ pub fn apply_theme_preset(config: &mut AppConfig, preset: &ThemePreset) {
     config.theme.blur = preset.blur;
     config.theme.widget_style = preset.widget_style;
     config.theme.preset = preset.key.clone();
+    if preset.key == "aqua" {
+        config.settings.dock_enabled = true;
+    }
     if let Some(font) = &preset.font_family {
         config.theme.font_family = font.clone();
     }

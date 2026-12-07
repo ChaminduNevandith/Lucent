@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Anurati";
+  src: url("./ss/Anurati-Regular 400.otf") format("opentype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --accent: 182 240 156;
   --accent-hex: #b6f09c;
@@ -184,6 +192,47 @@ html.dock-mode #root {
   font-weight: 600;
 }
 
+.dock-app-logo {
+  display: block;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+[data-preset="aqua"] .dock-panel {
+  gap: 12px;
+  padding: 11px 16px;
+  border-color: rgba(255, 255, 255, 0.75);
+  border-radius: 25px;
+  background: rgba(238, 243, 250, 0.72);
+  box-shadow: 0 18px 44px rgba(25, 42, 68, 0.22), inset 0 1px rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(28px) saturate(1.5);
+}
+
+[data-preset="aqua"] .dock-icon,
+[data-preset="aqua"] .dock-home {
+  width: 52px;
+  height: 52px;
+  border-color: rgba(255, 255, 255, 0.9);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(210, 223, 242, 0.72));
+  box-shadow: 0 5px 12px rgba(30, 55, 80, 0.18), inset 0 1px rgba(255, 255, 255, 0.95);
+}
+
+[data-preset="aqua"] .dock-separator { background: rgba(40, 60, 90, 0.18); }
+[data-preset="aqua"] .dock-add { color: #34465d; border-color: rgba(40, 60, 90, 0.25); }
+
+[data-preset="aqua"] .sidebar-surface {
+  background: rgba(242, 247, 252, 0.78);
+  backdrop-filter: blur(30px) saturate(1.4);
+}
+
+[data-preset="aqua"] .panel,
+[data-preset="aqua"] .widget-card:not(.widget-transparent):not(.widget-day-transparent) {
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 14px 38px rgba(49, 77, 108, 0.13), inset 0 1px rgba(255, 255, 255, 0.92);
+}
+
 .dock-separator {
   width: 1px;
   height: 34px;
@@ -266,9 +315,9 @@ html[data-animations="on"].window-leaving #root {
 .wallpaper-video {
   display: block;
   position: fixed;
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
   object-fit: cover;
   background: #000;
 }
@@ -448,6 +497,58 @@ button {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     box-shadow: none !important;
+  }
+
+  .widget-card.widget-transparent {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .widget-card.widget-gradient {
+    background: linear-gradient(135deg, var(--day-background), color-mix(in srgb, var(--day-background) 45%, black)) !important;
+  }
+  .widget-card.widget-custom-material-color:not(.widget-transparent):not(.widget-outline):not(.widget-gradient):not(.widget-solid) {
+    background: color-mix(in srgb, var(--day-background) 65%, transparent) !important;
+  }
+  .widget-card.widget-solid.widget-custom-material-color {
+    background: var(--day-background) !important;
+  }
+  .widget-custom-font .widget-content :is(p, span, h1, h2, h3, h4, div, button, input, label) {
+    font-family: var(--widget-font-family) !important;
+  }
+  .widget-custom-color .widget-content :is(p, span, h1, h2, h3, h4, div, button, label) {
+    color: var(--widget-text-color) !important;
+  }
+  .widget-custom-spacing .widget-content :is(p, span, h1, h2, h3, h4, button, label) {
+    letter-spacing: var(--widget-letter-spacing) !important;
+  }
+  .widget-text-scale .widget-content :is(p, span, h1, h2, h3, h4, label, button):not(:has(p, span, h1, h2, h3, h4, label, button)) {
+    zoom: var(--widget-text-scale);
+  }
+
+  .widget-card.widget-day {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .widget-card.widget-day-solid {
+    background: var(--day-background) !important;
+    border: 1px solid color-mix(in srgb, var(--day-background) 55%, white) !important;
+  }
+  .widget-card.widget-day-glass {
+    background: color-mix(in srgb, var(--day-background) 65%, transparent) !important;
+    border: 1px solid rgba(255,255,255,.22) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+  }
+  .widget-card.widget-day-gradient {
+    background: linear-gradient(135deg, var(--day-background), color-mix(in srgb, var(--day-background) 45%, black)) !important;
+    border: 1px solid rgba(255,255,255,.14) !important;
   }
 
   .no-drag {

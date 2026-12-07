@@ -245,7 +245,7 @@ fn attach_to_desktop(
             .unwrap_or(false)
     };
     let mut current_rect = RECT::default();
-    let edge_bleed = 3;
+    let edge_bleed = 24;
     let bounds_match = unsafe {
         GetWindowRect(hwnd, &mut current_rect).is_ok()
             && current_rect.left == monitor.x - edge_bleed

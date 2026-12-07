@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppWindow, Search, Settings2, X } from "lucide-react";
+import { AppWindow, Pin, Search, Settings2, X } from "lucide-react";
 import type { AppEntry, Shortcut, WidgetInstance } from "../types";
 import { commands, errorMessage } from "../lib/tauri";
 import { useConfigStore } from "../stores/config";
@@ -16,6 +16,7 @@ export function LauncherWidget({
   compact?: boolean;
 }) {
   const config = useConfigStore((s) => s.config);
+  const update = useConfigStore((s) => s.update);
   const toast = useUiStore((s) => s.toast);
   const s = instance.settings;
   const showSearch = s.showSearch !== false;
@@ -23,8 +24,9 @@ export function LauncherWidget({
   const pinnedIds = (s.shortcutIds as string[] | undefined) ?? [];
   const group = (s.group as string) || "All";
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<AppEntry[]>([]);
+  const [apps, setApps] = useState<AppEntry[]>([]);
   const [searching, setSearching] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const pinned = useMemo(() => {
@@ -34,44 +36,50 @@ export function LauncherWidget({
   }, [config.shortcuts, pinnedIds, group]);
 
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
+    if (preview) return;
     let disposed = false;
     setSearching(true);
-    const timer = window.setTimeout(() => {
-      void commands
-        .listApps(false)
-        .then((apps) => {
-          if (disposed) return;
-          const q = query.trim().toLowerCase();
-          setResults(
-            apps
-              .filter((a) => a.name.toLowerCase().includes(q) || a.group.toLowerCase().includes(q))
-              .slice(0, 6),
-          );
-        })
-        .catch((error) => {
-          if (!disposed) toast("App search failed", errorMessage(error), "error");
-        })
-        .finally(() => {
-          if (!disposed) setSearching(false);
-        });
-    }, 180);
-    return () => {
-      disposed = true;
-      window.clearTimeout(timer);
-    };
-  }, [query, toast]);
+    void commands.listApps(false)
+      .then((list) => { if (!disposed) setApps(list); })
+      .catch((error) => { if (!disposed) toast("App search failed", errorMessage(error), "error"); })
+      .finally(() => { if (!disposed) setSearching(false); });
+    return () => { disposed = true; };
+  }, [preview, toast]);
+
+  const results = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return term ? apps.filter((app) => app.name.toLowerCase().includes(term)) : apps;
+  }, [apps, query]);
+  const logoFor = (shortcut: Shortcut) =>
+    apps.find((app) => app.path.toLowerCase() === shortcut.path.toLowerCase())?.icon
+    ?? apps.find((app) => app.name.toLowerCase() === shortcut.name.toLowerCase())?.icon;
 
   const launch = async (path: string) => {
     try {
       await commands.launchApp(path);
       setQuery("");
+      setBrowseOpen(false);
     } catch (error) {
       toast("Could not launch app", errorMessage(error), "error");
     }
+  };
+
+  const pinApp = (app: AppEntry) => {
+    update((draft) => {
+      let shortcut = draft.shortcuts.find((item) => item.path.toLowerCase() === app.path.toLowerCase());
+      if (!shortcut) {
+        shortcut = { id: app.id, name: app.name, path: app.path, group: app.group || "Apps" };
+        draft.shortcuts.push(shortcut);
+      }
+      const widget = draft.widgets.find((item) => item.id === instance.id);
+      if (!widget) return;
+      const ids = Array.isArray(widget.settings.shortcutIds) ? widget.settings.shortcutIds as string[] : [];
+      if (!ids.includes(shortcut.id)) widget.settings.shortcutIds = [...ids, shortcut.id].slice(0, 16);
+      if (widget.settings.group !== "All" && widget.settings.group !== app.group) widget.settings.group = "All";
+    });
+    toast(`${app.name} pinned`, "Added to Dock shortcuts.", "success");
+    setQuery("");
+    setBrowseOpen(false);
   };
 
   const configure = async () => {
@@ -96,7 +104,8 @@ export function LauncherWidget({
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search applications"
+              onFocus={() => setBrowseOpen(true)}
+              placeholder="Browse installed apps"
               className="h-7 w-full rounded-lg border border-white/[0.09] bg-white/[0.04] pl-7 pr-7 text-white/80 outline-none transition-colors placeholder:text-white/25 focus:border-white/20 focus:bg-white/[0.06]"
               style={{ fontSize: "max(11px, 2.9cqw)" }}
             />
@@ -125,7 +134,7 @@ export function LauncherWidget({
         </button>
       </div>
 
-      {query.trim() ? (
+      {(query.trim() || browseOpen) ? (
         <div className="mt-[2cqw] min-h-0 flex-1 overflow-y-auto scrollbar-none" data-no-drag>
           {searching && results.length === 0 && (
             <p className="py-2 text-white/25" style={{ fontSize: "3cqw" }}>Scanning Start Menu…</p>
@@ -134,33 +143,32 @@ export function LauncherWidget({
             <p className="py-2 text-white/25" style={{ fontSize: "3cqw" }}>No matching applications</p>
           )}
           {results.map((app) => (
-            <button
-              key={app.id}
-              onClick={() => void launch(app.path)}
-              className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.045] text-white/55">
-                <AppWindow size={11} />
+            <div key={app.id} className="flex w-full items-center gap-1 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[0.06]">
+            <button onClick={() => void launch(app.path)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={`Open ${app.name}`}>
+              <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-md bg-white/[0.045] text-white/55">
+                {app.icon ? <img src={app.icon} alt="" className="h-6 w-6 object-contain" /> : <AppWindow size={13} />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-white/80" style={{ fontSize: "3.1cqw" }}>{app.name}</span>
                 <span className="block truncate text-white/25" style={{ fontSize: "2.4cqw" }}>{app.group}</span>
               </span>
             </button>
+            <button onClick={() => pinApp(app)} disabled={pinnedIds.some((id) => config.shortcuts.some((item) => item.id === id && item.path.toLowerCase() === app.path.toLowerCase()))} aria-label={`Pin ${app.name} to Dock`} title="Pin to Dock" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white/40 hover:bg-white/10 hover:text-white disabled:opacity-30"><Pin size={12} /></button>
+            </div>
           ))}
         </div>
       ) : pinned.length === 0 ? (
         <button
-          onClick={configure}
+          onClick={() => { if (showSearch) { setBrowseOpen(true); inputRef.current?.focus(); } else { void configure(); } }}
           className="mt-[2cqw] flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/10 text-center transition-colors hover:border-white/20 hover:bg-white/[0.02]"
         >
           <AppWindow size={16} className="text-white/25" />
           <span className="text-white/50" style={{ fontSize: "3.2cqw" }}>Pin your first app</span>
-          <span className="text-white/25" style={{ fontSize: "2.5cqw" }}>From the widget library</span>
+          <span className="text-white/25" style={{ fontSize: "2.5cqw" }}>{showSearch ? "Browse installed apps above" : "Configure Dock to pin apps"}</span>
         </button>
       ) : (
         <div
-          className="mt-[2cqw] grid flex-1 content-center gap-[1.8cqw]"
+          className="mt-[2cqw] grid min-h-0 flex-1 content-start gap-x-[2cqw] gap-y-[2.8cqw] overflow-y-auto py-[1cqw] scrollbar-none"
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           data-no-drag
         >
@@ -168,17 +176,19 @@ export function LauncherWidget({
             <button
               key={shortcut.id}
               onClick={() => void launch(shortcut.path)}
-              className="group flex flex-col items-center gap-1"
+              className="group flex min-w-0 flex-col items-center gap-1.5"
               title={`${shortcut.name}${shortcut.group !== "All" ? ` · ${shortcut.group}` : ""}`}
             >
-              <span className="flex aspect-square w-full max-w-[38px] items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.045] text-[13px] font-medium text-white/65 transition-all duration-150 group-hover:border-white/20 group-hover:bg-white/[0.09] group-hover:text-white">
-                {shortcut.icon ? (
+              <span className="flex aspect-square w-full max-w-[54px] items-center justify-center rounded-[15px] border border-white/[0.12] bg-white/[0.055] text-[17px] font-medium text-white/75 shadow-sm transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-white/25 group-hover:bg-white/[0.11] group-hover:shadow-lg group-hover:text-white">
+                {logoFor(shortcut) ? (
+                  <img src={logoFor(shortcut) ?? ""} alt="" className="h-[82%] w-[82%] object-contain" />
+                ) : shortcut.icon ? (
                   <span style={{ fontSize: "max(12px, 3.8cqw)" }}>{shortcut.icon}</span>
                 ) : (
                   shortcut.name.slice(0, 1).toUpperCase()
                 )}
               </span>
-              <span className="w-full truncate text-center text-white/40 transition-colors group-hover:text-white/70" style={{ fontSize: "2.5cqw" }}>
+              <span className="w-full truncate text-center text-white/55 transition-colors group-hover:text-white/85" style={{ fontSize: "max(10px, 2.5cqw)" }}>
                 {shortcut.name}
               </span>
             </button>

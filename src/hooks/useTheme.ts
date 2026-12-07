@@ -11,6 +11,7 @@ export function applyThemeVars(
 ) {
   const root = document.documentElement;
   root.dataset.theme = theme.mode;
+  root.dataset.preset = theme.preset;
   root.style.setProperty("--accent", hexToRgb(theme.accent).join(" "));
   root.style.setProperty("--accent-hex", theme.accent);
   root.style.setProperty("--panel-opacity", String(theme.opacity));
@@ -40,6 +41,7 @@ export function useThemeEffect(config: AppConfig) {
     );
   }, [
     theme.mode,
+    theme.preset,
     theme.accent,
     theme.opacity,
     theme.blur,

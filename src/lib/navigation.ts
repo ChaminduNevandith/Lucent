@@ -19,19 +19,9 @@ export const navItems: NavItem[] = [
     description: "Compose the surfaces you use",
   },
   {
-    id: "marketplace",
-    label: "Marketplace",
-    description: "Install independent customization modules",
-  },
-  {
     id: "appearance",
     label: "Appearance",
     description: "Material, color and type",
-  },
-  {
-    id: "windows",
-    label: "Windows",
-    description: "Taskbar, effects and shell",
   },
   {
     id: "wallpaper",

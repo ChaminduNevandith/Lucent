@@ -8,6 +8,7 @@ import { commands, errorMessage, isTauri } from "../lib/tauri";
 import { useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
 import { cn, hexToRgb } from "../lib/utils";
+import { customFontFamily, useCustomFonts } from "../lib/customFonts";
 
 type WidgetResizeDirection =
   | "East"
@@ -39,6 +40,8 @@ export function WidgetRenderer({
   switch (instance.kind) {
     case "clock":
       return <ClockWidget instance={instance} compact={compact} />;
+    case "weekday":
+      return <ClockWidget instance={{ ...instance, settings: { ...instance.settings, style: "day" } }} compact={compact} />;
     case "system":
       return <SystemWidget instance={instance} compact={compact} />;
     case "media":
@@ -98,6 +101,7 @@ export function WidgetSurface({
   children: React.ReactNode;
   preview?: boolean;
 }) {
+  useCustomFonts();
   const config = useConfigStore((s) => s.config);
   const update = useConfigStore((s) => s.update);
   const replace = useConfigStore((s) => s.replace);
@@ -111,15 +115,38 @@ export function WidgetSurface({
   const sizeIsDefault =
     instance.width === definition.defaultWidth && instance.height === definition.defaultHeight;
   const style = theme.widgetStyle;
+  const dayClock = instance.kind === "weekday";
+  const dayBackgroundColor = typeof instance.settings.backgroundColor === "string" && /^#[0-9a-fA-F]{6}$/.test(instance.settings.backgroundColor)
+    ? instance.settings.backgroundColor : "#1a1d24";
   const widgetAccent =
     typeof instance.settings.accent === "string" ? instance.settings.accent : theme.accent;
-  const widgetStyle =
-    instance.settings.surfaceStyle === "solid" ||
-    instance.settings.surfaceStyle === "outline"
+  const widgetStyle = typeof instance.settings.surfaceStyle === "string" &&
+    ["glass", "solid", "outline", "transparent", "gradient"].includes(instance.settings.surfaceStyle)
       ? instance.settings.surfaceStyle
-      : style;
+      : dayClock && typeof instance.settings.dayBackground === "string" &&
+        ["glass", "solid", "outline", "transparent", "gradient"].includes(instance.settings.dayBackground)
+        ? instance.settings.dayBackground : dayClock ? "transparent" : style;
+  const dayBackground = widgetStyle;
   const widgetRadius =
     typeof instance.settings.radius === "number" ? instance.settings.radius : theme.radius;
+  const customFont = typeof instance.settings.dayFont === "string" && instance.settings.dayFont !== "default";
+  const selectedFont = String(instance.settings.dayFont ?? "default");
+  const fontFamilies: Record<string, string> = {
+    geometric: "Bahnschrift, sans-serif", orbit: "Bahnschrift, sans-serif", vector: "'Segoe UI Variable Display', sans-serif",
+    nexus: "Bahnschrift, sans-serif", horizon: "'Arial Narrow', Arial, sans-serif", pulse: "'Trebuchet MS', sans-serif",
+    atlas: "'Segoe UI Variable Display', sans-serif", aero: "Bahnschrift, sans-serif", grid: "Consolas, monospace",
+    signal: "Impact, sans-serif", anurati: "Anurati, Bahnschrift, sans-serif",
+  };
+  const textScale = typeof instance.settings.textScale === "number" ? Math.min(1.5, Math.max(.7, instance.settings.textScale)) : 1;
+  const textColor = typeof instance.settings.textColor === "string" && /^#[0-9a-fA-F]{6}$/.test(instance.settings.textColor) ? instance.settings.textColor : undefined;
+  const letterSpacing = typeof instance.settings.letterSpacing === "number" ? Math.min(.6, Math.max(0, instance.settings.letterSpacing)) : undefined;
+
+  useEffect(() => {
+    if (preview || !isTauri()) return;
+    void getCurrentWindow().setShadow(widgetStyle !== "transparent").catch((error) => {
+      console.error("Could not update widget window shadow", error);
+    });
+  }, [preview, widgetStyle]);
 
   // Persist window geometry after a native move / resize settles.
   useEffect(() => {
@@ -209,17 +236,31 @@ export function WidgetSurface({
       <div
         className={cn(
           "widget-card relative h-full w-full overflow-hidden",
-          widgetStyle === "solid" && "widget-solid",
-          widgetStyle === "outline" && "widget-outline",
+          dayClock && "widget-day",
+          dayClock && `widget-day-${dayBackground}`,
+          !dayClock && widgetStyle === "solid" && "widget-solid",
+          !dayClock && widgetStyle === "outline" && "widget-outline",
+          !dayClock && widgetStyle === "transparent" && "widget-transparent",
+          !dayClock && widgetStyle === "gradient" && "widget-gradient",
+          !dayClock && typeof instance.settings.backgroundColor === "string" && "widget-custom-material-color",
+          customFont && "widget-custom-font",
+          textColor && !dayClock && "widget-custom-color",
+          letterSpacing !== undefined && !dayClock && "widget-custom-spacing",
+          textScale !== 1 && "widget-text-scale",
         )}
         style={{
           ["--panel-opacity" as string]: String(theme.opacity * instance.opacity),
           ["--radius" as string]: `${widgetRadius}px`,
           ["--accent" as string]: hexToRgb(widgetAccent).join(" "),
           ["--accent-hex" as string]: widgetAccent,
+          ["--day-background" as string]: dayBackgroundColor,
+          ["--widget-font-family" as string]: selectedFont.startsWith("custom:") ? `${customFontFamily(selectedFont.slice(7))}, sans-serif` : fontFamilies[selectedFont] ?? "inherit",
+          ["--widget-text-color" as string]: textColor,
+          ["--widget-letter-spacing" as string]: letterSpacing === undefined ? undefined : `${letterSpacing}em`,
+          ["--widget-text-scale" as string]: String(textScale),
         }}
       >
-        <div className="h-full w-full">{children}</div>
+        <div className="widget-content h-full w-full">{children}</div>
       </div>
     );
   }
@@ -243,23 +284,37 @@ export function WidgetSurface({
       <div
         className={cn(
           "widget-card relative h-full w-full overflow-hidden",
-          widgetStyle === "solid" && "widget-solid",
-          widgetStyle === "outline" && "widget-outline",
+          dayClock && "widget-day",
+          dayClock && `widget-day-${dayBackground}`,
+          !dayClock && widgetStyle === "solid" && "widget-solid",
+          !dayClock && widgetStyle === "outline" && "widget-outline",
+          !dayClock && widgetStyle === "transparent" && "widget-transparent",
+          !dayClock && widgetStyle === "gradient" && "widget-gradient",
+          !dayClock && typeof instance.settings.backgroundColor === "string" && "widget-custom-material-color",
+          customFont && "widget-custom-font",
+          textColor && !dayClock && "widget-custom-color",
+          letterSpacing !== undefined && !dayClock && "widget-custom-spacing",
+          textScale !== 1 && "widget-text-scale",
         )}
         style={{
           ["--panel-opacity" as string]: String(theme.opacity * instance.opacity),
           ["--radius" as string]: `${widgetRadius}px`,
           ["--accent" as string]: hexToRgb(widgetAccent).join(" "),
           ["--accent-hex" as string]: widgetAccent,
+          ["--day-background" as string]: dayBackgroundColor,
+          ["--widget-font-family" as string]: selectedFont.startsWith("custom:") ? `${customFontFamily(selectedFont.slice(7))}, sans-serif` : fontFamilies[selectedFont] ?? "inherit",
+          ["--widget-text-color" as string]: textColor,
+          ["--widget-letter-spacing" as string]: letterSpacing === undefined ? undefined : `${letterSpacing}em`,
+          ["--widget-text-scale" as string]: String(textScale),
         }}
       >
         {/* Interior light wash keeps the glass readable over bright wallpapers. */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.055] via-transparent to-black/[0.12]" />
-        <div
+        {!dayClock && widgetStyle !== "transparent" && <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.055] via-transparent to-black/[0.12]" />}
+        {!dayClock && widgetStyle !== "transparent" && <div
           className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full opacity-[0.13] blur-2xl"
           style={{ background: "rgb(var(--accent))" }}
-        />
-        <div className={cn("relative h-full w-full", chrome ? "widget-chrome-active" : "")}>
+        />}
+        <div className={cn("widget-content relative h-full w-full", chrome ? "widget-chrome-active" : "")}>
           {children}
         </div>
       </div>
@@ -380,6 +435,7 @@ export function WidgetGlyph({ kind, size = 16 }: { kind: WidgetKind; size?: numb
   const def = widgetDefinition(kind);
   const map: Record<WidgetKind, Lucide.LucideIcon> = {
     clock: Lucide.Clock3,
+    weekday: Lucide.CalendarDays,
     system: Lucide.Activity,
     media: Lucide.AudioLines,
     weather: Lucide.CloudSun,

@@ -10,6 +10,7 @@ export function WidgetThumb({ kind }: { kind: WidgetKind }) {
       <div className="absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(255,255,255,.3)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.3)_1px,transparent_1px)] [background-size:22px_22px]" />
       <div className="relative flex h-full w-full flex-col justify-center px-5 py-4">
         {kind === "clock" && <ClockThumb />}
+        {kind === "weekday" && <div className="text-center font-light uppercase tracking-[0.28em] text-white/90" style={{ fontFamily: "Bahnschrift, sans-serif", fontSize: 25 }}>Friday</div>}
         {kind === "system" && <SystemThumb />}
         {kind === "media" && <MediaThumb />}
         {kind === "weather" && <WeatherThumb />}

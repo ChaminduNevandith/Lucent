@@ -50,6 +50,9 @@ export const commands = {
   searchLocation: (query: string) =>
     call<import("../types").GeoResult[]>("search_location", { query }),
   listApps: (refresh = false) => call<import("../types").AppEntry[]>("list_apps", { refresh }),
+  listFonts: () => call<import("../types").CustomFont[]>("list_fonts"),
+  importFont: (path: string) => call<import("../types").CustomFont>("import_font", { path }),
+  deleteFont: (id: string) => call<void>("delete_font", { id }),
   launchApp: (path: string) => call<void>("launch_app", { path }),
   getVolume: () => call<import("../types").VolumeInfo>("get_volume"),
   setVolume: (volume: number) => call<import("../types").VolumeInfo>("set_volume", { volume }),

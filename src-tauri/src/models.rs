@@ -36,6 +36,7 @@ pub enum WidgetStyle {
 #[serde(rename_all = "lowercase")]
 pub enum WidgetKind {
     Clock,
+    Weekday,
     System,
     Media,
     Weather,
@@ -46,9 +47,10 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
-    pub fn all() -> [WidgetKind; 7] {
+    pub fn all() -> [WidgetKind; 8] {
         [
             WidgetKind::Clock,
+            WidgetKind::Weekday,
             WidgetKind::System,
             WidgetKind::Media,
             WidgetKind::Weather,
@@ -61,6 +63,7 @@ impl WidgetKind {
     pub fn name(self) -> &'static str {
         match self {
             WidgetKind::Clock => "Tempo",
+            WidgetKind::Weekday => "Weekday",
             WidgetKind::System => "Vitals",
             WidgetKind::Media => "Resonance",
             WidgetKind::Weather => "Atmos",
@@ -75,11 +78,12 @@ impl WidgetKind {
     pub fn size(self) -> (u32, u32, u32, u32) {
         match self {
             WidgetKind::Clock => (380, 200, 220, 120),
+            WidgetKind::Weekday => (420, 110, 240, 70),
             WidgetKind::System => (300, 300, 240, 200),
             WidgetKind::Media => (400, 170, 300, 110),
             WidgetKind::Weather => (320, 260, 240, 160),
             WidgetKind::Calendar => (340, 340, 260, 260),
-            WidgetKind::Launcher => (420, 180, 300, 140),
+            WidgetKind::Launcher => (460, 210, 300, 140),
             WidgetKind::Quick => (300, 260, 240, 200),
             WidgetKind::Plugin => (360, 240, 220, 120),
         }
@@ -88,6 +92,7 @@ impl WidgetKind {
     pub fn position(self) -> (i32, i32) {
         match self {
             WidgetKind::Clock => (72, 64),
+            WidgetKind::Weekday => (800, 64),
             WidgetKind::System => (72, 276),
             WidgetKind::Media => (72, 620),
             WidgetKind::Weather => (1300, 64),
@@ -107,6 +112,7 @@ impl WidgetKind {
                 "style": "editorial",
                 "dateStyle": "long"
             }),
+            WidgetKind::Weekday => json!({ "dayFont": "geometric", "fontSize": 10, "letterSpacing": 0.18, "textColor": "#ffffff", "showFullDate": false, "surfaceStyle": "transparent", "backgroundColor": "#1a1d24" }),
             WidgetKind::System => json!({
                 "showCpu": true,
                 "showRam": true,
@@ -419,6 +425,7 @@ pub fn make_widget(kind: WidgetKind, enabled: bool, id: Option<String>) -> Widge
 pub fn kind_key(kind: WidgetKind) -> &'static str {
     match kind {
         WidgetKind::Clock => "clock",
+        WidgetKind::Weekday => "weekday",
         WidgetKind::System => "system",
         WidgetKind::Media => "media",
         WidgetKind::Weather => "weather",
@@ -609,6 +616,8 @@ pub struct AppEntry {
     pub name: String,
     pub path: String,
     pub group: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

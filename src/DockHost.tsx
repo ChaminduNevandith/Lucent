@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import type { Shortcut } from "./types";
+import type { AppEntry, Shortcut } from "./types";
 import { commands, errorMessage, isTauri } from "./lib/tauri";
 import { useConfigStore } from "./stores/config";
 import { useThemeEffect } from "./hooks/useTheme";
@@ -15,6 +15,7 @@ export function DockHost() {
   const [hovered, setHovered] = useState<number | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [apps, setApps] = useState<AppEntry[]>([]);
   useThemeEffect(config);
 
   useEffect(() => {
@@ -27,6 +28,16 @@ export function DockHost() {
     .map((id) => config.shortcuts.find((shortcut) => shortcut.id === id))
     .filter((shortcut): shortcut is Shortcut => Boolean(shortcut));
   const animationsEnabled = motionEnabled(config);
+
+  useEffect(() => {
+    if (!loaded || shortcuts.length === 0 || !isTauri()) return;
+    let disposed = false;
+    void commands.listApps(false).then((list) => { if (!disposed) setApps(list); }).catch(() => {});
+    return () => { disposed = true; };
+  }, [loaded, shortcutIds.join(",")]);
+
+  const appLogo = (shortcut: Shortcut) => apps.find((app) => app.path.toLowerCase() === shortcut.path.toLowerCase())?.icon
+    ?? apps.find((app) => app.name.toLowerCase() === shortcut.name.toLowerCase())?.icon;
 
   const openLauncher = async () => {
     if (!isTauri()) {
@@ -95,7 +106,7 @@ export function DockHost() {
                     style={{ transform: `translateY(${lift}px) scale(${scale})` }}
                   >
                     <span className="dock-icon-art">
-                      {shortcut.icon || shortcut.name.slice(0, 1).toUpperCase()}
+                      {appLogo(shortcut) ? <img src={appLogo(shortcut) ?? ""} alt="" className="dock-app-logo" /> : shortcut.icon || shortcut.name.slice(0, 1).toUpperCase()}
                     </span>
                   </button>
                 );

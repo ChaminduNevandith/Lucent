@@ -31,6 +31,7 @@ export interface WindowsApplyResult {
 }
 export type WidgetKind =
   | "clock"
+  | "weekday"
   | "system"
   | "media"
   | "weather"
@@ -235,6 +236,13 @@ export interface AppEntry {
   name: string;
   path: string;
   group: string;
+  icon?: string | null;
+}
+
+export interface CustomFont {
+  id: string;
+  name: string;
+  dataUrl: string;
 }
 
 export interface VolumeInfo {

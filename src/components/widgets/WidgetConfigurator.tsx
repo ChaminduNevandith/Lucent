@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   AppWindow,
   Check,
@@ -12,7 +13,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import type { AppEntry, GeoResult, WidgetInstance } from "../../types";
+import type { AppEntry, CustomFont, GeoResult, WidgetInstance } from "../../types";
 import { commands, errorMessage, isTauri } from "../../lib/tauri";
 import { useConfigStore } from "../../stores/config";
 import { useUiStore } from "../../stores/ui";
@@ -26,6 +27,7 @@ import { Slider } from "../ui/Toggle";
 import { Field, Select, SettingRow, TextInput } from "../ui/Field";
 import { WidgetPreviewFrame } from "./WidgetPreviewFrame";
 import { cn } from "../../lib/utils";
+import { refreshCustomFonts } from "../../lib/customFonts";
 
 export function WidgetConfigurator() {
   const selected = useUiStore((s) => s.widgetDrawer);
@@ -37,6 +39,13 @@ export function WidgetConfigurator() {
   const setPage = useUiStore((s) => s.setPage);
   const monitors = useMonitors();
   const instance = config.widgets.find((w) => w.id === selected);
+  const [alignmentTarget, setAlignmentTarget] = useState("");
+  const [customFonts, setCustomFonts] = useState<CustomFont[]>([]);
+
+  useEffect(() => {
+    if (!selected || !isTauri()) return;
+    void refreshCustomFonts().then(setCustomFonts).catch((error) => console.error("Could not load fonts", error));
+  }, [selected]);
 
   const patch = (fn: (w: WidgetInstance) => void) => {
     if (!instance) return;
@@ -50,6 +59,30 @@ export function WidgetConfigurator() {
     patch((w) => {
       w.settings = { ...w.settings, [key]: value };
     });
+  };
+
+  const uploadFont = async () => {
+    try {
+      const selectedFile = await open({ title: "Import a font", multiple: false, filters: [{ name: "Font files", extensions: ["ttf", "otf"] }] });
+      if (typeof selectedFile !== "string") return;
+      const font = await commands.importFont(selectedFile);
+      setCustomFonts(await refreshCustomFonts());
+      setSetting("dayFont", `custom:${font.id}`);
+      toast(`${font.name} imported`, "The font is ready for your widgets.", "success");
+    } catch (error) { toast("Could not import font", errorMessage(error), "error"); }
+  };
+
+  const removeFont = async (font: CustomFont) => {
+    try {
+      await commands.deleteFont(font.id);
+      update((draft) => {
+        for (const widget of draft.widgets) {
+          if (widget.settings.dayFont === `custom:${font.id}`) widget.settings.dayFont = widget.kind === "weekday" ? "geometric" : "default";
+        }
+      });
+      setCustomFonts(await refreshCustomFonts());
+      toast(`${font.name} removed`, "Widgets using it now use their default font.", "success");
+    } catch (error) { toast("Could not delete font", errorMessage(error), "error"); }
   };
 
   const remove = async () => {
@@ -88,10 +121,25 @@ export function WidgetConfigurator() {
   const accent = typeof instance.settings.accent === "string" ? instance.settings.accent : config.theme.accent;
   const surfaceStyle = typeof instance.settings.surfaceStyle === "string"
     ? instance.settings.surfaceStyle
-    : config.theme.widgetStyle;
+    : instance.kind === "weekday" && typeof instance.settings.dayBackground === "string"
+      ? instance.settings.dayBackground
+      : instance.kind === "weekday" ? "transparent" : config.theme.widgetStyle;
   const radius = typeof instance.settings.radius === "number"
     ? instance.settings.radius
     : config.theme.radius;
+  const alignmentPeers = config.widgets.filter((widget) => widget.enabled && widget.id !== instance.id && widget.monitor === instance.monitor);
+  const alignmentPeer = alignmentPeers.find((widget) => widget.id === alignmentTarget) ?? alignmentPeers[0];
+  const alignToPeer = (edge: "left" | "centerX" | "right" | "top" | "centerY" | "bottom") => {
+    if (!alignmentPeer) return;
+    patch((widget) => {
+      if (edge === "left") widget.x = alignmentPeer.x;
+      if (edge === "centerX") widget.x = Math.round(alignmentPeer.x + (alignmentPeer.width - widget.width) / 2);
+      if (edge === "right") widget.x = alignmentPeer.x + alignmentPeer.width - widget.width;
+      if (edge === "top") widget.y = alignmentPeer.y;
+      if (edge === "centerY") widget.y = Math.round(alignmentPeer.y + (alignmentPeer.height - widget.height) / 2);
+      if (edge === "bottom") widget.y = alignmentPeer.y + alignmentPeer.height - widget.height;
+    });
+  };
 
   return (
     <Modal
@@ -199,6 +247,16 @@ export function WidgetConfigurator() {
               />
             </Field>
           </div>
+          <div className="space-y-3 rounded-xl border border-[var(--line)] p-3">
+            <SettingRow title="Snap when moved" description="Snap this widget to an 8 px grid after dragging." control={<Toggle checked={instance.settings.snapToGrid === true} onChange={(v) => setSetting("snapToGrid", v)} label="Snap to grid" />} />
+            <Button variant="secondary" size="sm" onClick={() => patch((widget) => { widget.x = Math.round(widget.x / 8) * 8; widget.y = Math.round(widget.y / 8) * 8; })}>Snap position now</Button>
+            {alignmentPeer && <>
+              <Field label="Align with widget"><Select value={alignmentPeer.id} onChange={(e) => setAlignmentTarget(e.target.value)}>{alignmentPeers.map((peer) => <option key={peer.id} value={peer.id}>{peer.name}</option>)}</Select></Field>
+              <div className="flex flex-wrap gap-1.5">
+                {([ ["left", "Left"], ["centerX", "Center X"], ["right", "Right"], ["top", "Top"], ["centerY", "Center Y"], ["bottom", "Bottom"] ] as const).map(([edge, label]) => <Button key={edge} variant="secondary" size="sm" onClick={() => alignToPeer(edge)}>{label}</Button>)}
+              </div>
+            </>}
+          </div>
         </div>
 
         <div className="space-y-5">
@@ -248,7 +306,28 @@ export function WidgetConfigurator() {
                 <option value="glass">Glass</option>
                 <option value="solid">Solid</option>
                 <option value="outline">Outline</option>
+                <option value="transparent">No background</option>
+                <option value="gradient">Gradient</option>
               </Select>
+            </Field>
+            <Field label="Material color"><input type="color" aria-label="Widget material color" value={typeof instance.settings.backgroundColor === "string" ? instance.settings.backgroundColor : "#1a1d24"} onChange={(e) => setSetting("backgroundColor", e.target.value)} /></Field>
+            <Field label="Font style">
+              <Select value={typeof instance.settings.dayFont === "string" ? instance.settings.dayFont : "default"} onChange={(e) => setSetting("dayFont", e.target.value)}>
+                {instance.kind !== "weekday" && <option value="default">Widget default</option>}
+                {[["geometric", "Geometric"], ["orbit", "Orbit"], ["vector", "Vector"], ["nexus", "Nexus"], ["horizon", "Horizon"], ["pulse", "Pulse"], ["atlas", "Atlas"], ["aero", "Aero"], ["grid", "Grid"], ["signal", "Signal"], ["anurati", "Anurati"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {customFonts.map((font) => <option key={font.id} value={`custom:${font.id}`}>{font.name}</option>)}
+              </Select>
+            </Field>
+            <div className="col-span-2 space-y-2 rounded-xl border border-[var(--line)] p-3">
+              <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-medium">My fonts</span><Button variant="secondary" size="sm" onClick={() => void uploadFont()}>Upload font</Button></div>
+              {customFonts.length === 0 ? <p className="text-[10px] text-faint">Add a .ttf or .otf file to use it in widgets.</p> : customFonts.map((font) => <div key={font.id} className="flex items-center justify-between gap-2 text-[11px]"><span className="min-w-0 truncate">{font.name}</span><IconButton onClick={() => void removeFont(font)} aria-label={`Delete ${font.name}`} title={`Delete ${font.name}`} className="h-6 w-6"><Trash2 size={12} /></IconButton></div>)}
+            </div>
+            <Field label="Text scale" hint={`${Math.round((typeof instance.settings.textScale === "number" ? instance.settings.textScale : 1) * 100)}%`}>
+              <Slider label="Widget text scale" min={0.7} max={1.5} step={0.05} value={typeof instance.settings.textScale === "number" ? instance.settings.textScale : 1} onChange={(v) => setSetting("textScale", v)} format={(v) => `${Math.round(v * 100)}%`} />
+            </Field>
+            <Field label="Text color"><input type="color" aria-label="Widget text color" value={typeof instance.settings.textColor === "string" ? instance.settings.textColor : "#ffffff"} onChange={(e) => setSetting("textColor", e.target.value)} /></Field>
+            <Field label="Letter spacing" hint={`${typeof instance.settings.letterSpacing === "number" ? instance.settings.letterSpacing : 0} em`}>
+              <Slider label="Widget letter spacing" min={0} max={0.6} step={0.01} value={typeof instance.settings.letterSpacing === "number" ? instance.settings.letterSpacing : 0} onChange={(v) => setSetting("letterSpacing", v)} format={(v) => `${v.toFixed(2)} em`} />
             </Field>
             <Field label="Corner radius" hint={`${radius}px`}>
               <div className="flex h-9 items-center">
@@ -305,6 +384,7 @@ export function WidgetConfigurator() {
               <Crosshair size={11} /> {def.name} settings
             </p>
             {instance.kind === "clock" && <ClockSettings instance={instance} set={setSetting} />}
+            {instance.kind === "weekday" && <WeekdaySettings instance={instance} set={setSetting} />}
             {instance.kind === "system" && <SystemSettings instance={instance} set={setSetting} />}
             {instance.kind === "media" && <MediaSettings instance={instance} set={setSetting} />}
             {instance.kind === "weather" && <WeatherSettings instance={instance} set={setSetting} />}
@@ -400,6 +480,16 @@ function ClockSettings({ instance, set }: { instance: WidgetInstance; set: (k: s
       </Field>
     </div>
   );
+}
+
+function WeekdaySettings({ instance, set }: { instance: WidgetInstance; set: (k: string, v: unknown) => void }) {
+  const s = useSettings(instance);
+  return <div className="space-y-4">
+  <Field label="Font size" hint={`${s.num("fontSize", 10)}% of widget width`}>
+    <Slider label="Weekday font size" min={5} max={22} step={0.5} value={s.num("fontSize", 10)} onChange={(v) => set("fontSize", v)} format={(v) => `${v}%`} />
+  </Field>
+  <SettingRow title="Show full date" control={<Toggle checked={s.bool("showFullDate", false)} onChange={(v) => set("showFullDate", v)} label="Show full date" />} />
+  </div>;
 }
 
 function SystemSettings({ instance, set }: { instance: WidgetInstance; set: (k: string, v: unknown) => void }) {
@@ -707,7 +797,7 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
               onClick={() => add(app)}
               className="flex w-full items-center gap-2 border-b border-[var(--line)] px-2.5 py-2 text-left transition-colors last:border-0 hover:bg-white/[0.04]"
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--line)] text-[var(--text-tertiary)]"><AppWindow size={11} /></span>
+              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md border border-[var(--line)] text-[var(--text-tertiary)]">{app.icon ? <img src={app.icon} alt="" className="h-5 w-5 object-contain" /> : <AppWindow size={11} />}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[11px]">{app.name}</span>
                 <span className="block truncate text-[9px] text-faint">{app.group}</span>

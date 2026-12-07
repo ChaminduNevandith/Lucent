@@ -31,6 +31,7 @@ use wmi::WMIConnection;
 mod apps;
 mod config;
 mod diag;
+mod fonts;
 mod media;
 mod models;
 mod monitor;
@@ -271,6 +272,7 @@ fn sync_widget_windows(
             .decorations(false)
             .transparent(true)
             .background_color(tauri::window::Color(0, 0, 0, 0))
+            .shadow(false)
             .resizable(true)
             .always_on_top(widget.always_on_top)
             .always_on_bottom(widget.desktop_level)
@@ -432,8 +434,10 @@ fn media_action(state: State<'_, AppState>, action: String) -> Result<MediaInfo,
 }
 
 #[tauri::command]
-fn list_apps(state: State<'_, AppState>, refresh: bool) -> Vec<AppEntry> {
-    state.apps.list(refresh)
+async fn list_apps(app: AppHandle, refresh: bool) -> Vec<AppEntry> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().apps.list(refresh))
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -529,10 +533,19 @@ fn persist_widget_bounds(app: AppHandle, label: String) -> Result<(), String> {
     let monitor = monitors.get(monitor_index);
     let origin = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
     widget.monitor = monitor_index;
-    widget.x = pos.x - origin.0;
-    widget.y = pos.y - origin.1;
+    let snap = widget.settings.get("snapToGrid").and_then(|value| value.as_bool()) == Some(true);
+    let x = pos.x - origin.0;
+    let y = pos.y - origin.1;
+    widget.x = if snap { (x as f64 / 8.0).round() as i32 * 8 } else { x };
+    widget.y = if snap { (y as f64 / 8.0).round() as i32 * 8 } else { y };
     widget.width = size.width.max(220);
     widget.height = size.height.max(120);
+    if snap && (widget.x != x || widget.y != y) {
+        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+            x: origin.0 + widget.x,
+            y: origin.1 + widget.y,
+        }));
+    }
     drop(config);
     let saved = app.state::<AppState>().config.lock().unwrap().clone();
     config::save(&app, &saved)?;
@@ -1900,6 +1913,9 @@ pub fn run() {
             get_media,
             media_action,
             list_apps,
+            fonts::list_fonts,
+            fonts::import_font,
+            fonts::delete_font,
             launch_app,
             set_start_with_windows,
             get_start_with_windows,
