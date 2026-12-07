@@ -553,10 +553,25 @@ async fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> 
 #[tauri::command]
 async fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
     wallpaper::validate_video_path(&path)?;
+    app.asset_protocol_scope()
+        .allow_file(&path)
+        .map_err(|error| format!("Could not authorize the wallpaper preview: {error}"))?;
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
     config.wallpaper.video_path = Some(path);
     config.wallpaper.enabled = true;
     config.wallpaper.paused = false;
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+async fn remove_wallpaper_video(app: AppHandle, path: String) -> Result<AppConfig, String> {
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    config.wallpaper.saved_videos.retain(|saved| saved != &path);
+    if config.wallpaper.video_path.as_deref() == Some(path.as_str()) {
+        config.wallpaper.video_path = None;
+        config.wallpaper.enabled = false;
+        config.wallpaper.paused = false;
+    }
     save_config_inner(&app, config)
 }
 
@@ -1639,6 +1654,14 @@ pub fn run() {
         .setup(|app| {
             diag::init(app.handle());
             let mut config = config::load(app.handle());
+            if let Err(error) =
+                wallpaper::authorize_saved_videos(app.handle(), &config.wallpaper.saved_videos)
+            {
+                crate::diag::log(
+                    app.handle(),
+                    &format!("wallpaper previews unavailable: {error}"),
+                );
+            }
             if config.wallpaper.enabled && !config.wallpaper.restore_on_startup {
                 config.wallpaper.enabled = false;
                 config.wallpaper.paused = false;
@@ -1726,6 +1749,7 @@ pub fn run() {
             persist_widget_bounds,
             open_widget_settings,
             set_wallpaper,
+            remove_wallpaper_video,
             set_wallpaper_playback,
             set_wallpaper_restore_on_startup,
             set_widget_enabled,

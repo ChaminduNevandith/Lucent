@@ -79,6 +79,8 @@ export const commands = {
   openWidgetSettings: (id: string) => call<void>("open_widget_settings", { id }),
   setWallpaper: (path: string) =>
     call<import("../types").AppConfig>("set_wallpaper", { path }),
+  removeWallpaperVideo: (path: string) =>
+    call<import("../types").AppConfig>("remove_wallpaper_video", { path }),
   setWallpaperPlayback: (action: "play" | "pause" | "stop") =>
     call<import("../types").AppConfig>("set_wallpaper_playback", { action }),
   setWallpaperRestoreOnStartup: (restoreOnStartup: boolean) =>

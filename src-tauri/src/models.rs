@@ -279,6 +279,7 @@ pub struct ThemePreset {
 #[serde(rename_all = "camelCase", default)]
 pub struct WallpaperConfig {
     pub video_path: Option<String>,
+    pub saved_videos: Vec<String>,
     pub enabled: bool,
     pub paused: bool,
     pub restore_on_startup: bool,
@@ -288,6 +289,7 @@ impl Default for WallpaperConfig {
     fn default() -> Self {
         Self {
             video_path: None,
+            saved_videos: Vec::new(),
             enabled: false,
             paused: false,
             restore_on_startup: true,
@@ -354,6 +356,7 @@ mod wallpaper_tests {
         assert!(restored.wallpaper.restore_on_startup);
         assert!(!restored.wallpaper.enabled);
         assert!(restored.wallpaper.video_path.is_none());
+        assert!(restored.wallpaper.saved_videos.is_empty());
     }
 }
 

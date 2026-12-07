@@ -38,10 +38,11 @@ export function WallpaperHost() {
     playVideo(video);
   }, [loaded, monitor, playVideo, wallpaper.enabled, wallpaper.paused, wallpaper.videoPath]);
 
-  const reveal = () => {
+  const reveal = (video: HTMLVideoElement) => {
     if (!wallpaper.enabled || !isTauri()) return;
     void getCurrentWindow()
       .show()
+      .then(() => playVideo(video))
       .catch((error) => {
         console.error("Could not show wallpaper window", error);
         void emit("wallpaper-error", "Could not show the live wallpaper window.");
@@ -65,7 +66,7 @@ export function WallpaperHost() {
         video.currentTime = 0;
         playVideo(video);
       }}
-      onCanPlay={reveal}
+      onCanPlay={(event) => reveal(event.currentTarget)}
       onError={() => {
         void emit("wallpaper-error", `Display ${Number(monitor) + 1}: the video format or file is unavailable.`);
       }}

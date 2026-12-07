@@ -273,6 +273,7 @@ export const fallbackConfig: AppConfig = {
   },
   wallpaper: {
     videoPath: null,
+    savedVideos: [],
     enabled: false,
     paused: false,
     restoreOnStartup: true,

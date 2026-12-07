@@ -132,6 +132,7 @@ export interface AppConfig {
 
 export interface WallpaperConfig {
   videoPath: string | null;
+  savedVideos: string[];
   enabled: boolean;
   paused: boolean;
   restoreOnStartup: boolean;

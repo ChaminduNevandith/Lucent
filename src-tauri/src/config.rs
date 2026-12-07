@@ -101,6 +101,26 @@ pub fn sanitize(config: &mut AppConfig) {
         .as_ref()
         .map(|path| path.trim().to_string())
         .filter(|path| !path.is_empty());
+    let mut saved_videos = std::collections::HashSet::new();
+    config.wallpaper.saved_videos = config
+        .wallpaper
+        .saved_videos
+        .drain(..)
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty() && saved_videos.insert(path.to_lowercase()))
+        .collect();
+    if let Some(path) = config.wallpaper.video_path.as_ref() {
+        if let Some(saved) = config
+            .wallpaper
+            .saved_videos
+            .iter_mut()
+            .find(|saved| saved.to_lowercase() == path.to_lowercase())
+        {
+            *saved = path.clone();
+        } else {
+            config.wallpaper.saved_videos.push(path.clone());
+        }
+    }
     if config.wallpaper.video_path.is_none() {
         config.wallpaper.enabled = false;
         config.wallpaper.paused = false;
@@ -166,6 +186,34 @@ pub fn sanitize(config: &mut AppConfig) {
     }
     config.shortcuts.truncate(256);
     config.shortcuts.retain(|s| !s.path.trim().is_empty());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_keeps_selected_wallpaper_in_unique_saved_library() {
+        let mut config = AppConfig::new_default();
+        config.wallpaper.video_path = Some(" C:\\Wallpapers\\Day.mp4 ".into());
+        config.wallpaper.saved_videos = vec![
+            "c:\\wallpapers\\day.mp4".into(),
+            " C:\\Wallpapers\\Night.webm ".into(),
+            "c:\\wallpapers\\night.WEBM".into(),
+            "  ".into(),
+        ];
+
+        sanitize(&mut config);
+
+        assert_eq!(
+            config.wallpaper.saved_videos,
+            vec!["C:\\Wallpapers\\Day.mp4", "C:\\Wallpapers\\Night.webm",]
+        );
+        assert_eq!(
+            config.wallpaper.video_path.as_deref(),
+            Some("C:\\Wallpapers\\Day.mp4")
+        );
+    }
 }
 
 fn sanitize_widget(widget: &mut WidgetInstance) {
