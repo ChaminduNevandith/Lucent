@@ -21,9 +21,6 @@ export function applyPreset(draft: AppConfig, preset: ThemePreset) {
     fontFamily: preset.fontFamily ?? draft.theme.fontFamily,
     preset: preset.key,
   };
-  if (preset.key === "aqua") {
-    draft.settings.dockEnabled = true;
-  }
   draft.recentThemes = [preset.key, ...draft.recentThemes.filter((k) => k !== preset.key)].slice(0, 6);
 }
 

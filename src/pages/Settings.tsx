@@ -342,18 +342,6 @@ export function SettingsPage() {
                   />
                 }
               />
-              <SettingRow
-                icon={<Monitor size={14} />}
-                title="macOS-style desktop dock"
-                description="Show an animated Lucent dock above the Windows taskbar. Pin apps in the Launcher widget."
-                control={
-                  <Toggle
-                    checked={config.settings.dockEnabled}
-                    onChange={(v) => update((draft) => { draft.settings.dockEnabled = v; })}
-                    label="Desktop dock"
-                  />
-                }
-              />
             </div>
           </Panel>
 

@@ -25,6 +25,7 @@ import { MediaWidget } from "./MediaWidget";
 import { WeatherWidget } from "./WeatherWidget";
 import { CalendarWidget } from "./CalendarWidget";
 import { LauncherWidget } from "./LauncherWidget";
+import { MacDockWidget } from "./MacDockWidget";
 import { QuickControlsWidget } from "./QuickControlsWidget";
 import { PluginWidgetView } from "./PluginWidgetView";
 
@@ -52,6 +53,8 @@ export function WidgetRenderer({
       return <CalendarWidget instance={instance} compact={compact} />;
     case "launcher":
       return <LauncherWidget instance={instance} preview={preview} compact={compact} />;
+    case "macdock":
+      return <MacDockWidget instance={instance} preview={preview} />;
     case "quick":
       return <QuickControlsWidget instance={instance} compact={compact} />;
     case "plugin":
@@ -116,6 +119,7 @@ export function WidgetSurface({
     instance.width === definition.defaultWidth && instance.height === definition.defaultHeight;
   const style = theme.widgetStyle;
   const dayClock = instance.kind === "weekday";
+  const macDock = instance.kind === "macdock";
   const dayBackgroundColor = typeof instance.settings.backgroundColor === "string" && /^#[0-9a-fA-F]{6}$/.test(instance.settings.backgroundColor)
     ? instance.settings.backgroundColor : "#1a1d24";
   const widgetAccent =
@@ -237,6 +241,7 @@ export function WidgetSurface({
         className={cn(
           "widget-card relative h-full w-full overflow-hidden",
           dayClock && "widget-day",
+          macDock && "widget-macdock",
           dayClock && `widget-day-${dayBackground}`,
           !dayClock && widgetStyle === "solid" && "widget-solid",
           !dayClock && widgetStyle === "outline" && "widget-outline",
@@ -285,6 +290,7 @@ export function WidgetSurface({
         className={cn(
           "widget-card relative h-full w-full overflow-hidden",
           dayClock && "widget-day",
+          macDock && "widget-macdock",
           dayClock && `widget-day-${dayBackground}`,
           !dayClock && widgetStyle === "solid" && "widget-solid",
           !dayClock && widgetStyle === "outline" && "widget-outline",
@@ -441,6 +447,7 @@ export function WidgetGlyph({ kind, size = 16 }: { kind: WidgetKind; size?: numb
     weather: Lucide.CloudSun,
     calendar: Lucide.CalendarDays,
     launcher: Lucide.LayoutGrid,
+    macdock: Lucide.AppWindow,
     quick: Lucide.SlidersHorizontal,
     plugin: Lucide.Puzzle,
   };

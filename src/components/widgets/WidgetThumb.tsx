@@ -16,6 +16,7 @@ export function WidgetThumb({ kind }: { kind: WidgetKind }) {
         {kind === "weather" && <WeatherThumb />}
         {kind === "calendar" && <CalendarThumb />}
         {kind === "launcher" && <LauncherThumb />}
+        {kind === "macdock" && <div className="mx-auto flex items-center gap-1.5 rounded-2xl border border-white/30 bg-white/20 p-2 backdrop-blur-md"><span className="h-8 w-8 rounded-lg bg-blue-400" /><span className="h-8 w-8 rounded-lg bg-orange-400" /><span className="h-8 w-8 rounded-lg bg-purple-400" /><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/60 text-xl text-slate-700">+</span></div>}
         {kind === "quick" && <QuickThumb />}
         {kind === "plugin" && <PluginThumb />}
       </div>

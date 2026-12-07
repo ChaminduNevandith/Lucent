@@ -6,6 +6,18 @@ import type { AppConfig, ThemePreset, WidgetDefinition, WidgetKind } from "../ty
  */
 export const widgetCatalog: WidgetDefinition[] = [
   {
+    kind: "macdock",
+    name: "Mac Dock",
+    tagline: "A floating app shelf",
+    description: "A macOS-inspired dock widget with app logos, magnification and a pin button.",
+    defaultWidth: 560,
+    defaultHeight: 112,
+    minWidth: 320,
+    minHeight: 82,
+    category: "utility",
+    defaultSettings: { shortcutIds: [], maxApps: 8, surfaceStyle: "glass" },
+  },
+  {
     kind: "weekday",
     name: "Weekday",
     tagline: "The day at a glance",
@@ -241,6 +253,7 @@ const makeWidget = (
   const defaults = {
     clock: { x: 72, y: 64 },
     weekday: { x: 800, y: 64 },
+    macdock: { x: 680, y: 900 },
     system: { x: 72, y: 276 },
     media: { x: 72, y: 620 },
     weather: { x: 1300, y: 64 },
@@ -306,6 +319,7 @@ export const fallbackConfig: AppConfig = {
   widgets: [
     makeWidget("clock", { enabled: true }),
     makeWidget("weekday"),
+    makeWidget("macdock"),
     makeWidget("system"),
     makeWidget("media"),
     makeWidget("weather"),

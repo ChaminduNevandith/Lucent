@@ -390,6 +390,7 @@ export function WidgetConfigurator() {
             {instance.kind === "weather" && <WeatherSettings instance={instance} set={setSetting} />}
             {instance.kind === "calendar" && <CalendarSettings instance={instance} set={setSetting} />}
             {instance.kind === "launcher" && <LauncherSettings instance={instance} />}
+            {instance.kind === "macdock" && <LauncherSettings instance={instance} macDock />}
             {instance.kind === "quick" && <QuickSettings instance={instance} set={setSetting} />}
             {instance.kind === "plugin" && (
               <div className="space-y-3 rounded-xl border border-[var(--line)] bg-white/[0.025] p-3">
@@ -656,7 +657,7 @@ function CalendarSettings({ instance, set }: { instance: WidgetInstance; set: (k
   );
 }
 
-function LauncherSettings({ instance }: { instance: WidgetInstance }) {
+function LauncherSettings({ instance, macDock = false }: { instance: WidgetInstance; macDock?: boolean }) {
   const config = useConfigStore((s) => s.config);
   const update = useConfigStore((s) => s.update);
   const toast = useUiStore((s) => s.toast);
@@ -727,7 +728,9 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
+      {macDock ? <Field label="Apps shown in dock" hint={`${s.num("maxApps", 8)} apps`}>
+        <Slider label="Maximum Mac Dock apps" min={3} max={16} step={1} value={s.num("maxApps", 8)} onChange={(v) => update((draft) => { const widget = draft.widgets.find((item) => item.id === instance.id); if (widget) widget.settings.maxApps = v; })} format={(v) => `${v}`} />
+      </Field> : <div className="grid grid-cols-2 gap-3">
         <Field label="Columns" hint={`${s.num("columns", 5)}`}>
           <div className="flex h-9 items-center">
             <Slider label="Columns" min={3} max={8} value={s.num("columns", 5)} onChange={(v) => update((draft) => { const w = draft.widgets.find((x) => x.id === instance.id); if (w) w.settings = { ...w.settings, columns: v }; })} format={(v) => `${v}`} />
@@ -742,9 +745,9 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
             {groups.map((g) => <option key={g} value={g}>{g}</option>)}
           </Select>
         </Field>
-      </div>
+      </div>}
 
-      <SettingRow title="Search bar" description="Search the Windows Start Menu in place." control={<Toggle checked={s.bool("showSearch", true)} onChange={(v) => update((draft) => { const w = draft.widgets.find((x) => x.id === instance.id); if (w) w.settings = { ...w.settings, showSearch: v }; })} label="Search" />} />
+      {!macDock && <SettingRow title="Search bar" description="Search installed apps in place." control={<Toggle checked={s.bool("showSearch", true)} onChange={(v) => update((draft) => { const w = draft.widgets.find((x) => x.id === instance.id); if (w) w.settings = { ...w.settings, showSearch: v }; })} label="Search" />} />}
 
       {pinned.length > 0 && (
         <div className="rounded-xl border border-[var(--line)]">
@@ -777,7 +780,7 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
 
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-medium">Add from Start Menu</span>
+          <span className="text-[11px] font-medium">Add installed apps</span>
           <Button variant="ghost" size="sm" onClick={() => void scan(true)} disabled={loading}>
             <RefreshCw size={11} className={cn(loading && "animate-spin")} /> Rescan
           </Button>
@@ -787,7 +790,7 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
           <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter applications" className="h-8 pl-8" />
         </div>
         <div className="max-h-[190px] overflow-y-auto rounded-xl border border-[var(--line)]">
-          {loading && <p className="px-3 py-3 text-[10.5px] text-faint">Scanning Start Menu shortcuts…</p>}
+          {loading && <p className="px-3 py-3 text-[10.5px] text-faint">Loading installed apps…</p>}
           {!loading && filtered.length === 0 && (
             <p className="px-3 py-3 text-[10.5px] text-faint">No more matching applications.</p>
           )}
@@ -807,8 +810,7 @@ function LauncherSettings({ instance }: { instance: WidgetInstance }) {
           ))}
         </div>
         <p className="mt-2 text-[9.5px] leading-relaxed text-faint">
-          Shortcuts are read from your local Start Menu. Applications are launched through the Windows
-          shell; no background process is kept per app.
+          Apps are discovered from Windows and launched through the Windows shell.
         </p>
       </div>
     </div>

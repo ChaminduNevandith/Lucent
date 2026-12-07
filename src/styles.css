@@ -551,6 +551,15 @@ button {
     border: 1px solid rgba(255,255,255,.14) !important;
   }
 
+  .widget-card.widget-macdock:not(.widget-transparent):not(.widget-solid):not(.widget-outline):not(.widget-gradient) {
+    border-radius: 25px;
+    border-color: rgba(255, 255, 255, 0.45);
+    background: rgba(218, 228, 241, 0.56);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    box-shadow: 0 16px 38px rgba(20, 30, 45, 0.2), inset 0 1px rgba(255,255,255,.72);
+  }
+
   .no-drag {
     -webkit-app-region: no-drag;
   }

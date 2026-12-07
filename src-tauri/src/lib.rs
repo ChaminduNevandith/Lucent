@@ -63,14 +63,15 @@ pub struct AppState {
     plugins: Arc<PluginService>,
 }
 
-fn main_window(app: &AppHandle) -> Result<(), String> {
+fn main_window(app: &AppHandle, show: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.show().map_err(|e| e.to_string())?;
-        window.set_focus().map_err(|e| e.to_string())?;
+        if show {
+            window.show().map_err(|e| e.to_string())?;
+            window.set_focus().map_err(|e| e.to_string())?;
+        }
         return Ok(());
     }
-    let config = app.state::<AppState>().config.lock().unwrap().clone();
-    let visible = !config.settings.start_minimized;
+    let visible = show;
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Lucent")
         .inner_size(1180.0, 760.0)
@@ -386,7 +387,7 @@ async fn reset_config(app: AppHandle) -> Result<AppConfig, String> {
 
 #[tauri::command]
 async fn open_main_window(app: AppHandle) -> Result<(), String> {
-    main_window(&app)
+    main_window(&app, true)
 }
 
 #[tauri::command]
@@ -455,7 +456,7 @@ fn write_startup_entry(enabled: bool) -> Result<(), String> {
     if enabled {
         let exe =
             std::env::current_exe().map_err(|e| format!("Could not resolve executable: {e}"))?;
-        key.set_value("Lucent", &exe.to_string_lossy().to_string())
+        key.set_value("Lucent", &format!("\"{}\" --background", exe.to_string_lossy()))
             .map_err(|e| format!("Could not set startup entry: {e}"))?;
     } else {
         let _ = key.delete_value("Lucent");
@@ -820,6 +821,7 @@ async fn add_widget(app: AppHandle, kind: String) -> Result<AppConfig, String> {
         "weather" => WidgetKind::Weather,
         "calendar" => WidgetKind::Calendar,
         "launcher" => WidgetKind::Launcher,
+        "macdock" => WidgetKind::Macdock,
         "quick" => WidgetKind::Quick,
         _ => return Err("Unknown widget kind".into()),
     };
@@ -1805,7 +1807,9 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
     builder
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => {
-                let _ = main_window(app);
+                if let Err(error) = main_window(app, true) {
+                    crate::diag::log(app, &format!("could not reopen main window from tray: {error}"));
+                }
             }
             "quit" => app.exit(0),
             _ => {}
@@ -1821,7 +1825,9 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            let _ = main_window(app);
+            if let Err(error) = main_window(app, true) {
+                crate::diag::log(app, &format!("could not reopen main window from second launch: {error}"));
+            }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
@@ -1883,7 +1889,11 @@ pub fn run() {
                 weather: Mutex::new(WeatherCache::default()),
                 plugins,
             });
-            let _ = main_window(app.handle());
+            let show_main = !std::env::args().any(|argument| argument == "--background")
+                || !app.state::<AppState>().config.lock().unwrap().settings.start_minimized;
+            if let Err(error) = main_window(app.handle(), show_main) {
+                crate::diag::log(app.handle(), &format!("main window startup failed: {error}"));
+            }
             if let Err(error) = sync_widget_windows(app.handle(), None, false) {
                 crate::diag::log(app.handle(), &format!("widget startup failed: {error}"));
             }

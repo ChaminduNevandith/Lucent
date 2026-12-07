@@ -32,6 +32,7 @@ export interface WindowsApplyResult {
 export type WidgetKind =
   | "clock"
   | "weekday"
+  | "macdock"
   | "system"
   | "media"
   | "weather"

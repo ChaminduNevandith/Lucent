@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::models::{
-    AppConfig, ThemeConfig, ThemeMode, ThemePreset, WidgetInstance, WidgetKind, WidgetStyle,
+    make_widget, AppConfig, ThemeConfig, ThemeMode, ThemePreset, WidgetInstance, WidgetKind, WidgetStyle,
 };
 
 pub fn config_dir(app: &AppHandle) -> PathBuf {
@@ -152,6 +152,22 @@ pub fn sanitize(config: &mut AppConfig) {
     }
     config.settings.motion_speed = clamp(config.settings.motion_speed, 0.5, 2.0);
 
+    if config.settings.dock_enabled {
+        let pinned = config.widgets.iter().find(|widget| widget.kind == WidgetKind::Launcher)
+            .and_then(|widget| widget.settings.get("shortcutIds")).cloned();
+        if let Some(dock) = config.widgets.iter_mut().find(|widget| widget.kind == WidgetKind::Macdock) {
+            dock.enabled = true;
+            if dock.settings.get("shortcutIds").and_then(|value| value.as_array()).map_or(true, |ids| ids.is_empty()) {
+                if let Some(ids) = pinned { dock.settings.insert("shortcutIds".into(), ids); }
+            }
+        } else {
+            let mut dock = make_widget(WidgetKind::Macdock, true, None);
+            if let Some(ids) = pinned { dock.settings.insert("shortcutIds".into(), ids); }
+            config.widgets.push(dock);
+        }
+        config.settings.dock_enabled = false;
+    }
+
     let theme = &mut config.theme;
     theme.opacity = clamp(theme.opacity, 0.2, 1.0);
     theme.blur = clamp(theme.blur, 0.0, 32.0);
@@ -209,6 +225,22 @@ pub fn sanitize(config: &mut AppConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_desktop_dock_becomes_mac_dock_widget() {
+        let mut config = AppConfig::new_default();
+        config.settings.dock_enabled = true;
+        if let Some(launcher) = config.widgets.iter_mut().find(|widget| widget.kind == WidgetKind::Launcher) {
+            launcher.settings.insert("shortcutIds".into(), serde_json::json!(["app-1"]));
+        }
+
+        sanitize(&mut config);
+
+        assert!(!config.settings.dock_enabled);
+        let dock = config.widgets.iter().find(|widget| widget.kind == WidgetKind::Macdock).unwrap();
+        assert!(dock.enabled);
+        assert_eq!(dock.settings.get("shortcutIds"), Some(&serde_json::json!(["app-1"])));
+    }
 
     #[test]
     fn sanitize_keeps_selected_wallpaper_in_unique_saved_library() {
@@ -386,9 +418,6 @@ pub fn apply_theme_preset(config: &mut AppConfig, preset: &ThemePreset) {
     config.theme.blur = preset.blur;
     config.theme.widget_style = preset.widget_style;
     config.theme.preset = preset.key.clone();
-    if preset.key == "aqua" {
-        config.settings.dock_enabled = true;
-    }
     if let Some(font) = &preset.font_family {
         config.theme.font_family = font.clone();
     }

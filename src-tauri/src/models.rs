@@ -37,6 +37,7 @@ pub enum WidgetStyle {
 pub enum WidgetKind {
     Clock,
     Weekday,
+    Macdock,
     System,
     Media,
     Weather,
@@ -47,10 +48,11 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
-    pub fn all() -> [WidgetKind; 8] {
+    pub fn all() -> [WidgetKind; 9] {
         [
             WidgetKind::Clock,
             WidgetKind::Weekday,
+            WidgetKind::Macdock,
             WidgetKind::System,
             WidgetKind::Media,
             WidgetKind::Weather,
@@ -64,6 +66,7 @@ impl WidgetKind {
         match self {
             WidgetKind::Clock => "Tempo",
             WidgetKind::Weekday => "Weekday",
+            WidgetKind::Macdock => "Mac Dock",
             WidgetKind::System => "Vitals",
             WidgetKind::Media => "Resonance",
             WidgetKind::Weather => "Atmos",
@@ -79,6 +82,7 @@ impl WidgetKind {
         match self {
             WidgetKind::Clock => (380, 200, 220, 120),
             WidgetKind::Weekday => (420, 110, 240, 70),
+            WidgetKind::Macdock => (560, 112, 320, 82),
             WidgetKind::System => (300, 300, 240, 200),
             WidgetKind::Media => (400, 170, 300, 110),
             WidgetKind::Weather => (320, 260, 240, 160),
@@ -93,6 +97,7 @@ impl WidgetKind {
         match self {
             WidgetKind::Clock => (72, 64),
             WidgetKind::Weekday => (800, 64),
+            WidgetKind::Macdock => (680, 900),
             WidgetKind::System => (72, 276),
             WidgetKind::Media => (72, 620),
             WidgetKind::Weather => (1300, 64),
@@ -113,6 +118,7 @@ impl WidgetKind {
                 "dateStyle": "long"
             }),
             WidgetKind::Weekday => json!({ "dayFont": "geometric", "fontSize": 10, "letterSpacing": 0.18, "textColor": "#ffffff", "showFullDate": false, "surfaceStyle": "transparent", "backgroundColor": "#1a1d24" }),
+            WidgetKind::Macdock => json!({ "shortcutIds": [], "maxApps": 8, "surfaceStyle": "glass" }),
             WidgetKind::System => json!({
                 "showCpu": true,
                 "showRam": true,
@@ -426,6 +432,7 @@ pub fn kind_key(kind: WidgetKind) -> &'static str {
     match kind {
         WidgetKind::Clock => "clock",
         WidgetKind::Weekday => "weekday",
+        WidgetKind::Macdock => "macdock",
         WidgetKind::System => "system",
         WidgetKind::Media => "media",
         WidgetKind::Weather => "weather",
