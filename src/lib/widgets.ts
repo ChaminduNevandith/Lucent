@@ -273,10 +273,12 @@ export const fallbackConfig: AppConfig = {
   },
   wallpaper: {
     videoPath: null,
+    savedVideos: [],
     enabled: false,
     paused: false,
     restoreOnStartup: true,
   },
+  folderBackgrounds: {},
   widgets: [
     makeWidget("clock", { enabled: true }),
     makeWidget("system"),

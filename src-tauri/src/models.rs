@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -279,6 +280,7 @@ pub struct ThemePreset {
 #[serde(rename_all = "camelCase", default)]
 pub struct WallpaperConfig {
     pub video_path: Option<String>,
+    pub saved_videos: Vec<String>,
     pub enabled: bool,
     pub paused: bool,
     pub restore_on_startup: bool,
@@ -288,11 +290,29 @@ impl Default for WallpaperConfig {
     fn default() -> Self {
         Self {
             video_path: None,
+            saved_videos: Vec::new(),
             enabled: false,
             paused: false,
             restore_on_startup: true,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileBrowserEntry {
+    pub name: String,
+    pub path: String,
+    pub is_directory: bool,
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileBrowserDirectory {
+    pub path: String,
+    pub parent_path: Option<String>,
+    pub entries: Vec<FileBrowserEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -302,6 +322,7 @@ pub struct AppConfig {
     pub theme: ThemeConfig,
     pub settings: SettingsConfig,
     pub wallpaper: WallpaperConfig,
+    pub folder_backgrounds: HashMap<String, String>,
     pub widgets: Vec<WidgetInstance>,
     pub layouts: Vec<Layout>,
     pub active_layout: Option<String>,
@@ -329,6 +350,7 @@ impl AppConfig {
             theme: ThemeConfig::default(),
             settings: SettingsConfig::default(),
             wallpaper: WallpaperConfig::default(),
+            folder_backgrounds: HashMap::new(),
             widgets,
             layouts: Vec::new(),
             active_layout: None,
@@ -354,6 +376,21 @@ mod wallpaper_tests {
         assert!(restored.wallpaper.restore_on_startup);
         assert!(!restored.wallpaper.enabled);
         assert!(restored.wallpaper.video_path.is_none());
+        assert!(restored.wallpaper.saved_videos.is_empty());
+    }
+
+    #[test]
+    fn older_wallpaper_configs_default_saved_videos() {
+        let serialized = serde_json::json!({
+            "videoPath": "C:\\wallpaper.mp4",
+            "enabled": true,
+            "paused": false,
+            "restoreOnStartup": true
+        });
+
+        let restored: WallpaperConfig = serde_json::from_value(serialized).unwrap();
+        assert_eq!(restored.video_path.as_deref(), Some("C:\\wallpaper.mp4"));
+        assert!(restored.saved_videos.is_empty());
     }
 }
 

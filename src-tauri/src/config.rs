@@ -105,6 +105,24 @@ pub fn sanitize(config: &mut AppConfig) {
         config.wallpaper.enabled = false;
         config.wallpaper.paused = false;
     }
+    let mut saved_videos = std::collections::HashSet::new();
+    config.wallpaper.saved_videos.retain(|path| {
+        let key = path.trim().to_ascii_lowercase();
+        !key.is_empty() && saved_videos.insert(key)
+    });
+    if let Some(path) = config.wallpaper.video_path.as_ref() {
+        if !config
+            .wallpaper
+            .saved_videos
+            .iter()
+            .any(|saved| saved.eq_ignore_ascii_case(path))
+        {
+            config.wallpaper.saved_videos.push(path.clone());
+        }
+    }
+    config
+        .folder_backgrounds
+        .retain(|folder, background| !folder.trim().is_empty() && !background.trim().is_empty());
 
     if !matches!(
         config.settings.motion_preset.as_str(),

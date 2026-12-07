@@ -81,8 +81,15 @@ export const commands = {
     call<import("../types").AppConfig>("set_wallpaper", { path }),
   setWallpaperPlayback: (action: "play" | "pause" | "stop") =>
     call<import("../types").AppConfig>("set_wallpaper_playback", { action }),
+  removeSavedWallpaper: (path: string) =>
+    call<import("../types").AppConfig>("remove_saved_wallpaper", { path }),
   setWallpaperRestoreOnStartup: (restoreOnStartup: boolean) =>
     call<import("../types").AppConfig>("set_wallpaper_restore_on_startup", { restoreOnStartup }),
+  browseDirectory: (path?: string) =>
+    call<import("../types").FileBrowserDirectory>("browse_directory", { path: path ?? null }),
+  setFolderBackground: (path: string, backgroundPath: string | null) =>
+    call<import("../types").AppConfig>("set_folder_background", { path, backgroundPath }),
+  openBrowserFile: (path: string) => call<void>("open_browser_file", { path }),
   pluginState: () => call<import("../types").PluginSnapshotState>("get_plugin_state"),
   refreshPluginCatalogue: () =>
     call<import("../types").PluginSnapshotState>("refresh_plugin_catalogue"),

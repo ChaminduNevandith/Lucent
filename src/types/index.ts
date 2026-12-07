@@ -120,6 +120,7 @@ export interface AppConfig {
   theme: ThemeConfig;
   settings: SettingsConfig;
   wallpaper: WallpaperConfig;
+  folderBackgrounds: Record<string, string>;
   widgets: WidgetInstance[];
   layouts: Layout[];
   activeLayout: string | null;
@@ -130,8 +131,22 @@ export interface AppConfig {
   firstRun: boolean;
 }
 
+export interface FileBrowserEntry {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number | null;
+}
+
+export interface FileBrowserDirectory {
+  path: string;
+  parentPath: string | null;
+  entries: FileBrowserEntry[];
+}
+
 export interface WallpaperConfig {
   videoPath: string | null;
+  savedVideos: string[];
   enabled: boolean;
   paused: boolean;
   restoreOnStartup: boolean;

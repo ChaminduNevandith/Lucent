@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Monitor, Pause, Play, Square, Video } from "lucide-react";
+import { FolderOpen, Monitor, Pause, Play, Square, Trash2, Video } from "lucide-react";
 import { useConfig, useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
 import { useMonitors } from "../hooks/useSystem";
@@ -28,7 +28,7 @@ export function WallpaperPage() {
     setBusy(true);
     try {
       const selected = await open({
-        title: "Choose a live wallpaper video",
+        title: "Add a live wallpaper video",
         multiple: false,
         directory: false,
         filters: [{ name: "Video files", extensions: ["mp4", "webm"] }],
@@ -36,9 +36,42 @@ export function WallpaperPage() {
       if (typeof selected !== "string") return;
       const next = await commands.setWallpaper(selected);
       replace(next);
-      toast("Live wallpaper applied", "The video is playing behind desktop icons on all displays.", "success");
+      toast("Wallpaper saved and applied", "It’s now saved in your wallpaper library.", "success");
     } catch (error) {
       toast("Could not apply wallpaper", errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applySavedVideo = async (path: string) => {
+    setBusy(true);
+    try {
+      const next = await commands.setWallpaper(path);
+      replace(next);
+      toast("Live wallpaper changed", "The selected saved video is now applied to your desktop.", "success");
+    } catch (error) {
+      toast("Could not apply wallpaper", errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSavedVideo = async (path: string) => {
+    const wasActive = wallpaper.videoPath?.toLowerCase() === path.toLowerCase();
+    setBusy(true);
+    try {
+      const next = await commands.removeSavedWallpaper(path);
+      replace(next);
+      toast(
+        wasActive ? "Wallpaper removed" : "Saved wallpaper removed",
+        wasActive
+          ? "Playback stopped and the current wallpaper was cleared. The video file was kept."
+          : "Removed from Lucent’s library. The video file was kept.",
+        "success",
+      );
+    } catch (error) {
+      toast("Could not remove saved wallpaper", errorMessage(error), "error");
     } finally {
       setBusy(false);
     }
@@ -112,7 +145,7 @@ export function WallpaperPage() {
 
           <div className="mt-5 flex flex-wrap gap-2">
             <Button variant="primary" size="md" disabled={busy} onClick={() => void applyVideo()}>
-              <FolderOpen size={13} /> {wallpaper.videoPath ? "Choose video" : "Choose wallpaper"}
+              <FolderOpen size={13} /> Add wallpaper
             </Button>
             {wallpaper.videoPath && (
               <>
@@ -172,6 +205,58 @@ export function WallpaperPage() {
           </div>
         </Panel>
       </div>
+
+      <Panel className="p-5">
+        <SectionHeader
+          eyebrow="Library"
+          title="Saved wallpapers"
+          description="Choose a saved video to apply it to your Windows desktop."
+        />
+        {wallpaper.savedVideos.length === 0 ? (
+          <p className="mt-4 text-[10px] text-faint">
+            No saved wallpapers yet. Add a video above to save it here.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-2">
+            {wallpaper.savedVideos.map((path) => {
+              const isCurrent = wallpaper.videoPath?.toLowerCase() === path.toLowerCase();
+              const savedFileName = path.split(/[\\/]/).pop() || path;
+              return (
+                <div
+                  key={path}
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-white/[0.02] p-3"
+                >
+                  <Video size={15} className="shrink-0 text-accent/80" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-medium">{savedFileName}</p>
+                    <p className="truncate text-[9px] text-faint">{path}</p>
+                  </div>
+                  <Button
+                    variant={isCurrent ? "primary" : "secondary"}
+                    size="sm"
+                    disabled={busy || isCurrent}
+                    onClick={() => void applySavedVideo(path)}
+                  >
+                    {isCurrent ? "Current" : "Apply"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Remove ${savedFileName} from saved wallpapers`}
+                    onClick={() => void removeSavedVideo(path)}
+                  >
+                    <Trash2 size={13} /> Remove
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <p className="mt-3 text-[9px] text-faint">
+          Removing a wallpaper only removes it from Lucent’s library; the original video file stays on your computer.
+        </p>
+      </Panel>
 
       <Panel className="p-4">
         <p className="text-[10px] leading-relaxed text-muted">

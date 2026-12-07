@@ -3,6 +3,8 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -551,12 +553,183 @@ async fn open_widget_settings(app: AppHandle, id: String) -> Result<(), String> 
 }
 
 #[tauri::command]
+async fn browse_directory(
+    app: AppHandle,
+    path: Option<String>,
+) -> Result<FileBrowserDirectory, String> {
+    let requested = match path
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty())
+    {
+        Some(path) => PathBuf::from(path),
+        None => match std::env::var_os("USERPROFILE") {
+            Some(home) => PathBuf::from(home),
+            None => std::env::current_dir()
+                .map_err(|error| format!("Could not locate your home folder: {error}"))?,
+        },
+    };
+    let directory = fs::canonicalize(&requested)
+        .map_err(|error| format!("Could not open folder {}: {error}", requested.display()))?;
+    if !directory.is_dir() {
+        return Err(format!("{} is not a folder.", directory.display()));
+    }
+
+    let path = directory.to_string_lossy().into_owned();
+    let background = app
+        .state::<AppState>()
+        .config
+        .lock()
+        .unwrap()
+        .folder_backgrounds
+        .get(&path)
+        .cloned();
+    if let Some(background) = background.filter(|background| Path::new(background).is_file()) {
+        app.asset_protocol_scope()
+            .allow_file(&background)
+            .map_err(|error| format!("Could not authorize the folder background: {error}"))?;
+    }
+
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(&directory)
+        .map_err(|error| format!("Could not list folder {}: {error}", directory.display()))?
+    {
+        let entry = entry.map_err(|error| format!("Could not read a folder entry: {error}"))?;
+        let entry_path = entry.path();
+        let metadata = entry
+            .metadata()
+            .map_err(|error| format!("Could not inspect {}: {error}", entry_path.display()))?;
+        entries.push(FileBrowserEntry {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            path: entry_path.to_string_lossy().into_owned(),
+            is_directory: metadata.is_dir(),
+            size: metadata.is_file().then_some(metadata.len()),
+        });
+    }
+    entries.sort_by(|left, right| {
+        right
+            .is_directory
+            .cmp(&left.is_directory)
+            .then_with(|| left.name.to_lowercase().cmp(&right.name.to_lowercase()))
+    });
+
+    Ok(FileBrowserDirectory {
+        parent_path: directory
+            .parent()
+            .map(|parent| parent.to_string_lossy().into_owned()),
+        path,
+        entries,
+    })
+}
+
+#[tauri::command]
+async fn set_folder_background(
+    app: AppHandle,
+    path: String,
+    background_path: Option<String>,
+) -> Result<AppConfig, String> {
+    let directory = fs::canonicalize(&path)
+        .map_err(|error| format!("Could not open folder {}: {error}", path))?;
+    if !directory.is_dir() {
+        return Err(format!("{} is not a folder.", directory.display()));
+    }
+    let directory = directory.to_string_lossy().into_owned();
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+
+    if let Some(background_path) = background_path {
+        let selected = fs::canonicalize(&background_path).map_err(|error| {
+            format!(
+                "Could not open background image {}: {error}",
+                background_path
+            )
+        })?;
+        if !selected.is_file() {
+            return Err("The selected folder background is not a file.".into());
+        }
+        let extension = selected
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp") {
+            return Err("Choose a PNG, JPEG, WebP or BMP image.".into());
+        }
+        let metadata = fs::metadata(&selected)
+            .map_err(|error| format!("Could not inspect the background image: {error}"))?;
+        if metadata.len() > 20 * 1024 * 1024 {
+            return Err("Folder background images must be 20 MB or smaller.".into());
+        }
+        let selected = selected.to_string_lossy().into_owned();
+        app.asset_protocol_scope()
+            .allow_file(&selected)
+            .map_err(|error| format!("Could not authorize the folder background: {error}"))?;
+        config.folder_backgrounds.insert(directory, selected);
+    } else {
+        config.folder_backgrounds.remove(&directory);
+    }
+
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+async fn open_browser_file(path: String) -> Result<(), String> {
+    let file = fs::canonicalize(&path)
+        .map_err(|error| format!("Could not open file {}: {error}", path))?;
+    if !file.is_file() {
+        return Err(format!("{} is not a file.", file.display()));
+    }
+    let file = file.to_string_lossy().into_owned();
+    apps::launch(&file)
+}
+
+#[tauri::command]
 async fn set_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
+    let path = fs::canonicalize(&path)
+        .map_err(|error| format!("Could not open wallpaper video {}: {error}", path))?
+        .to_string_lossy()
+        .into_owned();
     wallpaper::validate_video_path(&path)?;
     let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    if !config
+        .wallpaper
+        .saved_videos
+        .iter()
+        .any(|saved| saved.eq_ignore_ascii_case(&path))
+    {
+        config.wallpaper.saved_videos.push(path.clone());
+    }
     config.wallpaper.video_path = Some(path);
     config.wallpaper.enabled = true;
     config.wallpaper.paused = false;
+    save_config_inner(&app, config)
+}
+
+#[tauri::command]
+async fn remove_saved_wallpaper(app: AppHandle, path: String) -> Result<AppConfig, String> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err("Choose a saved wallpaper to remove.".into());
+    }
+    let mut config = app.state::<AppState>().config.lock().unwrap().clone();
+    let saved_count = config.wallpaper.saved_videos.len();
+    config
+        .wallpaper
+        .saved_videos
+        .retain(|saved| !saved.eq_ignore_ascii_case(path));
+    if config.wallpaper.saved_videos.len() == saved_count {
+        return Err("That wallpaper is not in the saved list.".into());
+    }
+
+    if config
+        .wallpaper
+        .video_path
+        .as_deref()
+        .is_some_and(|active| active.eq_ignore_ascii_case(path))
+    {
+        config.wallpaper.video_path = None;
+        config.wallpaper.enabled = false;
+        config.wallpaper.paused = false;
+    }
+
     save_config_inner(&app, config)
 }
 
@@ -1725,7 +1898,11 @@ pub fn run() {
             restart_explorer,
             persist_widget_bounds,
             open_widget_settings,
+            browse_directory,
+            set_folder_background,
+            open_browser_file,
             set_wallpaper,
+            remove_saved_wallpaper,
             set_wallpaper_playback,
             set_wallpaper_restore_on_startup,
             set_widget_enabled,
