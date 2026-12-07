@@ -41,28 +41,29 @@ impl PluginService {
         let windows = windows_info();
         let trusted_keys = store::load_trusted_keys(&root);
         let state = store::load_state(&root);
+        let bundled = catalogue::bundled_catalogue();
         let runtime = if let Some(cache) = store::load_catalogue_cache(&root) {
-            CatalogueRuntime {
-                catalogue: cache.catalogue,
-                source: "cache".into(),
-                fetched_at: Some(cache.fetched_at),
-                error: None,
+            let cache_is_older = bundled
+                .as_ref()
+                .map(|bundled| {
+                    catalogue::is_older_than(&cache.catalogue.generated_at, &bundled.generated_at)
+                })
+                .unwrap_or(false);
+            if cache_is_older {
+                // A cache written against an older release can hide modules
+                // that this build bundles, so prefer the bundled snapshot
+                // until a refresh brings in something newer.
+                bundled_runtime(bundled)
+            } else {
+                CatalogueRuntime {
+                    catalogue: cache.catalogue,
+                    source: "cache".into(),
+                    fetched_at: Some(cache.fetched_at),
+                    error: None,
+                }
             }
         } else {
-            match catalogue::bundled_catalogue() {
-                Ok(catalogue) => CatalogueRuntime {
-                    catalogue,
-                    source: "bundled".into(),
-                    fetched_at: None,
-                    error: None,
-                },
-                Err(error) => CatalogueRuntime {
-                    catalogue: empty_catalogue(),
-                    source: "none".into(),
-                    fetched_at: None,
-                    error: Some(error),
-                },
-            }
+            bundled_runtime(bundled)
         };
         let service = Self {
             root,
@@ -190,6 +191,20 @@ impl PluginService {
         let result = catalogue::fetch_catalogue(&url).await;
         match result {
             Ok(next) => {
+                // Refuse to replace the catalogue shipped with this build with
+                // an older published copy. Without this a lagging GitHub
+                // catalogue hides modules (for example the skin packs) that
+                // the installed app already bundles.
+                if let Ok(bundled) = catalogue::bundled_catalogue() {
+                    if catalogue::is_older_than(&next.generated_at, &bundled.generated_at) {
+                        let message = format!(
+                            "The published catalogue is older than the copy bundled with this build ({} < {}). Keeping the bundled catalogue so shipped modules stay visible.",
+                            next.generated_at, bundled.generated_at
+                        );
+                        self.catalogue.lock().unwrap().error = Some(message.clone());
+                        return Err(message);
+                    }
+                }
                 let fetched_at = now_iso();
                 {
                     let mut runtime = self.catalogue.lock().unwrap();
@@ -1349,6 +1364,25 @@ fn empty_catalogue() -> Catalogue {
         generated_at: now_iso(),
         notices: Vec::new(),
         plugins: Vec::new(),
+    }
+}
+
+/// Builds the runtime catalogue from the bundled snapshot, falling back to an
+/// empty catalogue with a visible error when the embedded copy is unusable.
+fn bundled_runtime(bundled: Result<Catalogue, String>) -> CatalogueRuntime {
+    match bundled {
+        Ok(catalogue) => CatalogueRuntime {
+            catalogue,
+            source: "bundled".into(),
+            fetched_at: None,
+            error: None,
+        },
+        Err(error) => CatalogueRuntime {
+            catalogue: empty_catalogue(),
+            source: "none".into(),
+            fetched_at: None,
+            error: Some(error),
+        },
     }
 }
 

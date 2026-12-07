@@ -1,3 +1,15 @@
+/**
+ * Built-in Windows customization page.
+ *
+ * These are first-party, reversible per-user controls for the taskbar, Start
+ * menu and visual effects. They are separate from Marketplace plugins: plugin
+ * packages cannot drive this page or call arbitrary Tauri commands, and may
+ * only apply their own allowlisted HKCU `effects` through the Rust host.
+ *
+ * The taskbar/Start controls are read from and written to the real Windows
+ * settings, so the UI reflects the current system state. A few changes need an
+ * Explorer restart, which is offered as an explicit confirmation.
+ */
 import { useEffect, useState } from "react";
 import {
   AlignCenter,

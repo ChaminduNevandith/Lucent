@@ -1,0 +1,233 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.solar-flare-skinpack",
+    "name": "Solar Flare SkinPack",
+    "description": "A warm light-theme preset for Windows 10 and 11: light app/shell theme, normal taskbar buttons, animated taskbar and windows, and ClearType font smoothing. Reversible through Lucent's HKCU effects.",
+    "version": "1.0.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "theme",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "system:registry-hkcu"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": "Writes the per-user app and shell light-theme flags.",
+        "options": [
+          {
+            "value": "1",
+            "label": "Light"
+          },
+          {
+            "value": "0",
+            "label": "Dark"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "appearance",
+        "label": "Appearance",
+        "type": "select",
+        "default": "1"
+      },
+      {
+        "description": "Writes TaskbarSmallIcons for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "smallIcons",
+        "label": "Small taskbar buttons",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "description": "Writes TaskbarAnimations for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "taskbarAnimations",
+        "label": "Taskbar animations",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": "Writes the per-user MinAnimate preference.",
+        "options": [
+          {
+            "value": "1",
+            "label": "Animate"
+          },
+          {
+            "value": "0",
+            "label": "No animation"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "windowAnimation",
+        "label": "Window minimise/maximise animation",
+        "type": "select",
+        "default": "1"
+      },
+      {
+        "description": "Writes the per-user FontSmoothing preference.",
+        "options": [
+          {
+            "value": "2",
+            "label": "ClearType"
+          },
+          {
+            "value": "1",
+            "label": "Standard"
+          },
+          {
+            "value": "0",
+            "label": "Off"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "fontSmoothing",
+        "label": "Font smoothing",
+        "type": "select",
+        "default": "2"
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "accent",
+        "label": "Preview accent",
+        "type": "color",
+        "default": "#F2B36B"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Solar Flare SkinPack"
+        },
+        {
+          "type": "text",
+          "value": "Warm light surfaces with animated window transitions."
+        },
+        {
+          "type": "list",
+          "label": "Reversible Windows effects",
+          "value": "Light app and shell theme|Normal taskbar buttons|Taskbar animations on|Window motion on|ClearType"
+        },
+        {
+          "type": "badge",
+          "label": "Skin pack · Windows 10/11"
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": true,
+      "registry": [
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "AppsUseLightTheme",
+          "kind": "dword",
+          "configKey": "appearance",
+          "description": "Switches apps between the light and dark theme."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "SystemUsesLightTheme",
+          "kind": "dword",
+          "configKey": "appearance",
+          "description": "Switches the Windows shell between the light and dark theme."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarSmallIcons",
+          "kind": "dword",
+          "configKey": "smallIcons",
+          "description": "Switches the per-user taskbar between small and normal buttons."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarAnimations",
+          "kind": "dword",
+          "configKey": "taskbarAnimations",
+          "description": "Turns taskbar button animations on or off."
+        },
+        {
+          "key": "Control Panel\\Desktop\\WindowMetrics",
+          "value": "MinAnimate",
+          "kind": "string",
+          "configKey": "windowAnimation",
+          "description": "Turns the minimise and maximise animation on or off."
+        },
+        {
+          "key": "Control Panel\\Desktop",
+          "value": "FontSmoothing",
+          "kind": "string",
+          "configKey": "fontSmoothing",
+          "description": "Selects the per-user font smoothing mode."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Solar light surface",
+        "accent": "#f2b36b"
+      },
+      {
+        "title": "ClearType preset",
+        "accent": "#ffd9a8"
+      }
+    ],
+    "changelog": "First release: warm light palette with animated windows and ClearType, applied through allowlisted HKCU effects.",
+    "tags": [
+      "solar",
+      "flare",
+      "skin",
+      "theme",
+      "light",
+      "windows-10",
+      "windows-11"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Solar Flare SkinPack\"\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"Warm light surfaces with animated window transitions.\"\n    },\n    {\n      \"type\": \"list\",\n      \"label\": \"Reversible Windows effects\",\n      \"value\": \"Light app and shell theme|Normal taskbar buttons|Taskbar animations on|Window motion on|ClearType\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"Skin pack · Windows 10/11\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

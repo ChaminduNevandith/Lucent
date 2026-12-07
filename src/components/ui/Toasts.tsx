@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Info, X } from "lucide-react";
 import { useUiStore } from "../../stores/ui";
 import { cn } from "../../lib/utils";
+import { CopyErrorButton } from "./CopyErrorButton";
 
 export function Toasts() {
   const toasts = useUiStore((s) => s.toasts);
@@ -33,9 +34,17 @@ export function Toasts() {
             <div className="min-w-0 flex-1">
               <p className="text-[12px] font-medium leading-snug">{toast.title}</p>
               {toast.description && (
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">{toast.description}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-muted">
+                  {toast.description}
+                </p>
               )}
             </div>
+            {toast.tone === "error" && (
+              <CopyErrorButton
+                text={[toast.title, toast.description].filter(Boolean).join("\n")}
+                className="mt-0.5 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+              />
+            )}
             <button
               onClick={() => dismiss(toast.id)}
               className="text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"

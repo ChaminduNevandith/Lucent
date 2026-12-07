@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { InstalledPluginView, PluginRuntimeData } from "../types";
 import { commands, errorMessage } from "../lib/tauri";
 import { PluginPreview, PluginPreviewBoundary } from "../components/marketplace/PluginPreview";
+import { CopyErrorButton } from "../components/ui/CopyErrorButton";
 import { cn } from "../lib/utils";
 
 export function PluginWidgetView({ pluginId }: { pluginId: string | null }) {
@@ -78,7 +79,11 @@ export function PluginWidgetView({ pluginId }: { pluginId: string | null }) {
     return <Notice>Loading plugin widget…</Notice>;
   }
   if (error) {
-    return <Notice error>{error}</Notice>;
+    return (
+      <Notice error copy={error}>
+        {error}
+      </Notice>
+    );
   }
   if (!plugin) {
     return <Notice>Plugin unavailable. Remove this widget or reinstall its plugin.</Notice>;
@@ -99,9 +104,10 @@ export function PluginWidgetView({ pluginId }: { pluginId: string | null }) {
   return (
     <div className="h-full w-full overflow-auto">
       {runtimeError && (
-        <p className="mb-2 rounded-lg border border-[#ffb36b]/20 bg-[#4a311a]/30 px-2.5 py-1.5 text-[10px] text-[#ffd1a3]">
-          Live plugin data is unavailable: {runtimeError}
-        </p>
+        <div className="mb-2 flex items-start gap-2 rounded-lg border border-[#ffb36b]/20 bg-[#4a311a]/30 px-2.5 py-1.5 text-[10px] text-[#ffd1a3]">
+          <p className="min-w-0 flex-1">Live plugin data is unavailable: {runtimeError}</p>
+          <CopyErrorButton text={runtimeError} className="text-[#ffd1a3]/70 hover:text-[#ffe6c7]" />
+        </div>
       )}
       <PluginPreviewBoundary>
         <PluginPreview
@@ -117,18 +123,27 @@ export function PluginWidgetView({ pluginId }: { pluginId: string | null }) {
   );
 }
 
-function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {
+function Notice({
+  children,
+  error = false,
+  copy,
+}: {
+  children: ReactNode;
+  error?: boolean;
+  copy?: string;
+}) {
   return (
     <div
       role={error ? "alert" : "status"}
       className={cn(
-        "flex h-full min-h-24 items-center justify-center rounded-xl border p-4 text-center text-[11px]",
+        "flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-4 text-center text-[11px]",
         error
           ? "border-[#ff8a8a]/20 bg-[#3a1b1b]/40 text-[#ffb4b4]"
           : "border-white/10 bg-black/20 text-white/55",
       )}
     >
-      {children}
+      <div className="min-w-0 whitespace-pre-wrap break-words">{children}</div>
+      {error && copy && <CopyErrorButton text={copy} showLabel />}
     </div>
   );
 }

@@ -33,9 +33,11 @@ export const useUiStore = create<UiState>((set) => ({
   toast: (title, description, tone = "default") => {
     const id = ++toastId;
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id, title, description, tone }] }));
+    // Errors stay longer so the copy action has time to be used.
+    const lifetime = tone === "error" ? 9000 : 4200;
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-    }, 4200);
+    }, lifetime);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));

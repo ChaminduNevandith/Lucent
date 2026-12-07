@@ -1,3 +1,17 @@
+/**
+ * Marketplace surface.
+ *
+ * Reads the signed catalogue through the plugin store and exposes install,
+ * enable/disable, settings, update, rollback and uninstall. Frontend plugin
+ * views render in this preview surface, and enabled `desktop-widget` /
+ * `system-monitor` plugins can also be placed on Lucent's desktop. Real Windows
+ * changes come exclusively from a manifest's `effects` block, which the Rust
+ * host applies to a fixed allowlist of HKCU values and restores on
+ * disable/uninstall/rollback.
+ *
+ * Preview mode never mutates the machine: mutating actions are disabled and
+ * the page uses demo state from `lib/demoPlugins`.
+ */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
@@ -57,6 +71,7 @@ import {
 } from "../lib/pluginUi";
 import { cn, formatBytes } from "../lib/utils";
 import { Button } from "../components/ui/Button";
+import { CopyErrorButton } from "../components/ui/CopyErrorButton";
 import { EmptyState, Panel, SectionHeader } from "../components/ui/Panel";
 import { Toggle } from "../components/ui/Toggle";
 import { Modal } from "../components/ui/Modal";
@@ -614,7 +629,8 @@ export function MarketplacePage() {
       {storeError && (
         <div className="flex items-start gap-2.5 rounded-[14px] border border-[#ff8a8a]/25 bg-[#ff8a8a]/[0.05] px-4 py-3 text-[11px] text-[#ffb4b4]">
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          <span>{storeError}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{storeError}</span>
+          <CopyErrorButton text={storeError} />
         </div>
       )}
 
@@ -1676,9 +1692,12 @@ function SecurityTab({
             <InfoRow label="Fetched" value={formatDateTime(state.catalogueFetchedAt)} />
             <InfoRow label="Modules" value={String(state.catalogue.plugins.length)} />
             {state.catalogueError && (
-              <p className="rounded-[8px] border border-[#ff8a8a]/20 bg-[#ff8a8a]/[0.04] px-2.5 py-2 text-[10px] leading-relaxed text-[#ffb4b4]">
-                {state.catalogueError}
-              </p>
+              <div className="flex items-start gap-2 rounded-[8px] border border-[#ff8a8a]/20 bg-[#ff8a8a]/[0.04] px-2.5 py-2 text-[10px] leading-relaxed text-[#ffb4b4]">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                  {state.catalogueError}
+                </p>
+                <CopyErrorButton text={state.catalogueError} />
+              </div>
             )}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">

@@ -28,6 +28,7 @@ import type {
   PluginValidationReport,
 } from "../../types";
 import { Button } from "../ui/Button";
+import { CopyErrorButton } from "../ui/CopyErrorButton";
 import { Modal } from "../ui/Modal";
 import { PluginPreview, PluginPreviewBoundary } from "./PluginPreview";
 import {
@@ -687,11 +688,18 @@ function VerificationReport({ report }: { report: PluginValidationReport }) {
         {report.valid ? <CheckCircle size={13} className="mt-0.5" /> : <TriangleAlert size={13} className="mt-0.5" />}
         <span>{report.valid ? "Hashes and manifest verified." : "Verification found problems."}</span>
       </div>
-      {report.errors.map((error) => (
-        <p key={error} className="text-[10px] leading-relaxed text-[#ffb4b4]">
-          {error}
-        </p>
-      ))}
+      {report.errors.length > 0 && (
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            {report.errors.map((error) => (
+              <p key={error} className="text-[10px] leading-relaxed text-[#ffb4b4]">
+                {error}
+              </p>
+            ))}
+          </div>
+          <CopyErrorButton text={report.errors.join("\n")} />
+        </div>
+      )}
       {report.warnings.map((warning) => (
         <p key={warning} className="text-[10px] leading-relaxed text-[#ffcf8a]">
           {warning}

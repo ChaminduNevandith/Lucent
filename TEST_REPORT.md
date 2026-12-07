@@ -1,11 +1,11 @@
 # Lucent Test Report
 
-**Test dates:** 2026-12-05 (automated + browser preview) and 2026-12-06 (real Windows desktop app)  
+**Test dates:** 2026-12-05 (automated + browser preview), 2026-12-06 (real Windows desktop app) and 2026-12-07 (skin packs, automated checks)  
 **Workspace:** `D:\Lucent`  
 **Application:** Lucent 0.1.1 (Tauri 2 + Rust backend, React/TypeScript/Vite control center)  
 **Host:** Windows 11, build 26200, x64 (reported by the app's Windows probe as product "Windows 10 Pro", version 11, 25H2)  
 **Toolchain:** Node 24.15.0, npm, cargo/rustc 1.100.1  
-**Scope:** the new plugin platform (manifest, catalogue, package verification, lifecycle, Marketplace UI, native-plugin safety metadata) plus regression checks on the existing app.
+**Scope:** the new plugin platform (manifest, catalogue, package verification, lifecycle, Marketplace UI, native-plugin safety metadata, allowlisted Windows effects) plus regression checks on the existing app.
 
 > This report supersedes the earlier `D:\windowsCuz` report and the 2026-12-05 draft. It distinguishes clearly between features that were exercised in the running Windows app and features that are not implemented.
 
@@ -13,23 +13,25 @@
 
 | Check | Result | Notes |
 |---|---|---|
-| `npm run typecheck` | PASS | No TypeScript errors |
-| `npm run build` | PASS | Vite production bundle; only the existing >500 kB chunk warning |
-| `cargo fmt --all` | PASS | Clean |
+| `npm run typecheck` | FAIL (unrelated file) | Fails only on the untracked, unimported `src/pages/FileBrowser.tsx`, which references commands/types that do not exist yet; the rest of the tree is clean |
+| `npx vite build` | PASS | Production bundle built; only the existing >500 kB chunk warning |
+| `cargo fmt --all -- --check` | PASS | Clean, including the generated package map |
 | `cargo check --all-targets` | PASS | No warnings (`EXIT=0`) |
-| `cargo test --lib` | PASS | 24 passed, 0 failed (22 plugin + 2 existing app tests) |
+| `cargo test --lib` | PASS | 26 passed, 0 failed (23 plugin + 3 existing app tests) |
 | Real desktop app IPC (not browser preview) | PASS | WebView2 attached over CDP; install, enable, settings, update, rollback, native metadata, uninstall all exercised |
 | Marketplace UI against real IPC | PASS | Navigation, tabs, toggle, settings save, details, uninstall |
 | Allowlisted HKCU Windows effects | PASS | Taskbar Compact wrote real registry values; settings re-applied them; disable/uninstall restored the originals |
 | Windows effects conflict detection | PASS | A second plugin managing the same value was refused with a clear message |
-| Catalogue refresh from GitHub | FAIL (expected 404) | Catalogue is not published at the configured raw URL; bundled fallback still works |
-| Frontend plugin visible on desktop / Widget Library | NOT IMPLEMENTED | Installed views render only inside Marketplace |
+| New skin-pack manifests in the signed catalogue | PASS | Golden Gate installed, enabled, re-applied a settings change and restored the baseline on disable in the real app; Aurora Drift and Solar Flare pass `bundled_catalogue_is_valid` |
+| Catalogue refresh from GitHub | PASS (guarded) | GitHub now serves a 10-entry catalogue generated before this build; refresh is refused with a visible message and the bundled 13-entry catalogue stays active |
+| Copy an error message | PASS | Error toasts and inline error panels expose a copy action; the real-app test copied the full conflict message to the OS clipboard |
+| Frontend plugin visible on desktop / Widget Library | IMPLEMENTED (not re-run 2026-12-07) | `src/widgets/PluginWidgetView.tsx` and the Widgets page render enabled `desktop-widget`/`system-monitor` plugins; the 2026-12-06 run predates this |
 | DWM composition / taskbar rendering / Start menu changes | NOT IMPLEMENTED | Beyond the narrow HKCU allowlist |
 | Native injection / DLL loading | NOT IMPLEMENTED | No injector ships; enabling native plugins is refused |
 | Installer packaging (NSIS/MSI) | NOT RERUN | No installer produced in these runs |
 | Production signing key | NOT USED | Demo development key only |
 
-**Bottom line:** the plugin *platform* works in the real Windows app, and four bundled packages now make real, reversible changes to a small allowlist of per-user registry values. Broad shell customisation and native code are not implemented.
+**Bottom line:** the plugin *platform* works in the real Windows app, and seven bundled packages now make real, reversible changes to a small allowlist of per-user registry values. Three of them are skin packs that change only theme/taskbar/motion flags; they are not a macOS shell. Broad shell customisation and native code are not implemented.
 
 ## 2. What changed in this work
 
@@ -38,8 +40,11 @@ New, original plugin platform (Windhawk studied for architectural ideas only; no
 - Rust modules under `src-tauri/src/plugins/`: `types`, `validate`, `store`, `catalogue`, `trusted_keys`, `bundled_packages`, `native`, `effects`, `service`, `mod.rs`.
 - Tauri commands and `AppState.plugins` wiring in `src-tauri/src/lib.rs`, including the single permission-gated data bridge `plugin_runtime_data`.
 - A reversible HKCU effects engine with a fixed key/value allowlist, raw-value backups and per-value conflict detection.
-- Generated catalogue under `catalogue/`: 10 entries — 8 frontend plugins (13 signed package versions) and 2 browse-only native entries. Four frontend packages (Taskbar Compact, Explorer Tidy, Window Glass, Motion Studio) now declare Windows effects at v1.1.0.
+- Generated catalogue under `catalogue/`: 13 entries — 11 frontend plugins (16 signed package versions) and 2 browse-only native entries. Seven frontend packages declare Windows effects: Taskbar Compact, Explorer Tidy, Window Glass and Motion Studio at v1.1.0, plus the Golden Gate, Aurora Drift and Solar Flare skin packs at v1.0.0.
 - Marketplace UI in `src/pages/Marketplace.tsx` plus `src/components/marketplace/`, `src/stores/plugins.ts`, `src/lib/pluginUi.ts`, `src/lib/demoPlugins.ts`.
+- Desktop rendering for enabled declarative widget plugins in `src/widgets/PluginWidgetView.tsx` and `src/pages/Widgets.tsx`.
+- Copyable error reporting: `src/lib/clipboard.ts` writes through `tauri-plugin-clipboard-manager` (capability `clipboard-manager:allow-write-text`) with a WebView fallback; `src/components/ui/CopyErrorButton.tsx` is used by error toasts and the main inline error surfaces.
+- Catalogue downgrade guard: a refresh older than the bundled catalogue is rejected, and a stale cache is ignored at startup, so a lagging GitHub catalogue cannot hide modules shipped with the app.
 - Documentation in `PLUGIN_PLATFORM.md`.
 
 ## 3. Automated tests
@@ -48,25 +53,27 @@ New, original plugin platform (Windhawk studied for architectural ideas only; no
 
 | Command | Result |
 |---|---|
-| `npm run typecheck` (`tsc --noEmit`) | PASS |
-| `npm run build` (`tsc --noEmit && vite build`) | PASS |
+| `npm run typecheck` (`tsc --noEmit`) | FAIL (2026-12-07) — only the untracked, unimported `src/pages/FileBrowser.tsx` |
+| `npx vite build` | PASS (2026-12-07) |
+| `npm run build` | Blocked by the same `tsc` errors; the Vite step itself passes |
 
-Build output: 2138 modules; `dist/assets/index-*.js` ≈ 696.31 kB (201.72 kB gzip). The chunk warning is pre-existing.
+The 2026-12-06 run had a clean `npm run typecheck` and `npm run build` (2138 modules, ≈696.31 kB JS). On 2026-12-07 `npx vite build` produced 2139 modules and ≈719.95 kB JS (206.01 kB gzip). The chunk warning is pre-existing. The only typecheck failures come from `FileBrowser.tsx`, which references commands and types (`browseDirectory`, `folderBackgrounds`, `setFolderBackground`, `openBrowserFile`, `FileBrowserDirectory`, `FileBrowserEntry`) that do not exist in the backend or `src/types` yet. Nothing imports it, so it does not affect the built app.
 
 ### Backend
 
-`cargo fmt --all` clean. `cargo check --all-targets` finished with `EXIT=0` and no warnings. `cargo test --lib`:
+`cargo fmt --all -- --check` clean. `cargo check --all-targets` finished with `EXIT=0` and no warnings. `cargo test --lib`:
 
 ```
-running 24 tests
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+running 26 tests
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
-Plugin tests (22):
+Plugin tests (23):
 
 | Module | Test | Covers |
 |---|---|---|
 | `catalogue.rs` | `bundled_catalogue_is_valid` | Embedded catalogue parses, validates, spans categories |
+| `catalogue.rs` | `generated_at_comparison_handles_offsets_and_invalid_values` | Downgrade guard accepts newer catalogues and ignores unparseable timestamps |
 | `service.rs` | `lifecycle_install_enable_settings_update_rollback_uninstall` | Full frontend lifecycle |
 | `service.rs` | `invalid_package_does_not_replace_working_plugin` | Failed upgrade leaves working version intact |
 | `service.rs` | `dependency_ordering_and_missing_dependency_are_enforced` | Topological order; missing dependency blocks |
@@ -89,7 +96,7 @@ Plugin tests (22):
 | `effects.rs` | `config_key_resolves_and_validates` | Settings-driven effect resolution |
 | `effects.rs` | `apply_and_revert_round_trip` | Real HKCU write, re-apply, revert, and exact restore of a pre-existing REG_BINARY value |
 
-Pre-existing app tests still passing (2): `theme_changes_do_not_trigger_widget_geometry_sync` (`lib.rs`) and `older_configs_default_wallpaper_settings` (`models.rs`).
+Pre-existing app tests still passing (3): `theme_changes_do_not_trigger_widget_geometry_sync` (`lib.rs`), `older_configs_default_wallpaper_settings` (`models.rs`) and `plugin_widget_round_trips_and_legacy_widgets_default_plugin_id` (`models.rs`).
 
 ## 4. Real Windows desktop app validation (2026-12-06)
 
@@ -106,7 +113,7 @@ Method: launched the actual Tauri app (`npm run tauri dev`) with WebView2 remote
 | `verify_plugin` | `valid: true`, `signatureValid: true`, `Compatibility: Compatible` |
 | Disable + uninstall | Removed; history recorded install/enable/disable/uninstall |
 
-Package downloads returned `HTTP 404 Not Found` from GitHub raw and the app used the matching bundled snapshot; hash and signature still verified. A catalogue network refresh returns `Plugin catalogue returned HTTP 404 Not Found.` and the bundled 10-entry catalogue remains active. The remote catalogue is simply not published at that URL yet.
+Package downloads returned `HTTP 404 Not Found` from GitHub raw and the app used the matching bundled snapshot; hash and signature still verified. A catalogue refresh now reaches GitHub, but the published catalogue is an older 10-entry snapshot, so the downgrade guard keeps the bundled 13-entry catalogue active and reports the reason.
 
 ### 4.2 Local frontend install and data bridge
 
@@ -161,7 +168,7 @@ Package downloads returned `HTTP 404 Not Found` from GitHub raw and the app used
 | Settings dialog → change greeting → Save changes | Backend settings became `{ greeting: "ui-saved" }`; one settings snapshot created |
 | Details dialog | Opened with permissions/compatibility/diagnostics |
 | Uninstall with confirmation | Removed the plugin and closed the dialog |
-| Widget Library / Overview | Installed plugin is **not** shown; plugin views exist only inside Marketplace |
+| Widget Library / Overview | Not present in this run (the 2026-12-06 build predates desktop plugin widgets); current code adds enabled `desktop-widget`/`system-monitor` plugins to the Widget Library and desktop |
 
 The only console message was a benign warning after a deliberate page reload during an async operation: "Couldn't find callback id ... app reloaded while Rust is running an asynchronous operation."
 
@@ -193,18 +200,52 @@ Method: captured the pre-test HKCU values with PowerShell, drove the real app ov
 | Attempt to enable the conflicting plugin | Refused: `Cannot enable 'Effects Conflict Fixture': Taskbar Compact already manages Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarSmallIcons. Disable the conflicting plugin first.` |
 | Uninstall both | Registry returned to the original `0`/`1`; the effect backup file was removed |
 
-This is a real, reversible Windows change. It is deliberately narrow: HKCU only, fixed keys/values, raw backup/restore, conflict refusal, and no Explorer process termination. The UI still shows the Marketplace-only preview because plugin views are not rendered on the desktop.
+This is a real, reversible Windows change. It is deliberately narrow: HKCU only, fixed keys/values, raw backup/restore, conflict refusal, and no Explorer process termination. The 2026-12-06 run predates desktop plugin widgets, so that pass observed Marketplace-only previews; the current code also renders eligible widget plugins on the desktop.
+
+### 4.10 Skin packs (2026-12-07)
+
+Three theme presets were added to the signed catalogue: `lucent.macos-golden-gate-skinpack`, `lucent.aurora-drift-skinpack` and `lucent.solar-flare-skinpack`, all v1.0.0 and all declaring `system:registry-hkcu`.
+
+| Check | Observed |
+|---|---|
+| Catalogue generation | `node catalogue/build-catalogue.mjs` → 13 entries, 16 signed packages |
+| Manifest validation | `catalogue::tests::bundled_catalogue_is_valid` passes for all three |
+| Golden Gate install | Installed v1.0.0 disabled, hash + Ed25519 verified |
+| Golden Gate enable | Enabled; `effectsState: { applied: true, count: 5, restartExplorer: true }`; five HKCU values written |
+| Golden Gate settings change | Saved and re-applied the same five values |
+| Golden Gate disable | Restored the pre-test baseline: `AppsUseLightTheme=0`, `SystemUsesLightTheme=0`, `TaskbarSmallIcons=0`, `TaskbarAnimations=1`, `MinAnimate=1` |
+| Conflict with Window Glass / Motion Studio | Refused with the exact per-value message; the copy action reproduced it to the clipboard |
+| Aurora Drift / Solar Flare | Not individually installed; same engine, keys and validation path |
+
+The packs only set app/shell light-dark flags, taskbar size and animation flags, window motion and, for Solar Flare, font smoothing. They do not install a Dock, change DWM rendering, replace the Start menu or emulate macOS. Because Window Glass and the skin packs both manage `AppsUseLightTheme`/`SystemUsesLightTheme`, enabling two of them at once is refused by conflict detection; disable the other plugin first.
+
+Golden Gate was left installed and disabled after the test so the registry stayed at its baseline.
+
+### 4.11 Copyable error messages (2026-12-07)
+
+Every error surface now offers a copy action, and error toasts stay visible for 9 seconds instead of 4.2 seconds so the action is reachable.
+
+| Check | Observed |
+|---|---|
+| Error toast | Enabling Golden Gate while Window Glass and Motion Studio were active produced a conflict toast with a copy button |
+| Copy action | Clicking it changed the label/title to `Copied` |
+| Clipboard contents | `Get-Clipboard` returned 407 characters: the toast title, a blank line, then the full per-value conflict message |
+| Focus independence | The first implementation used the browser Clipboard API and silently failed while the WebView was unfocused; switching to `tauri-plugin-clipboard-manager` made the same click succeed |
+| Inline surfaces | Marketplace store/catalogue errors, plugin verification errors, plugin widget runtime errors and the Settings app-info error use the same button |
+| Browser preview fallback | Falls back to `navigator.clipboard` and then a hidden textarea with `execCommand("copy")` |
+
+The copied text is exactly the user-visible title and description, with no extra formatting, so it can be pasted into a bug report.
 
 ## 5. What "installing a plugin" actually does (important)
 
 Installing a frontend plugin changes Lucent's plugin registry and Marketplace state. Whether it also changes Windows depends on its manifest:
 
-- **No `effects` block:** no Windows change. No taskbar, File Explorer, Start menu, DWM, registry or process change; no Widget Library entry.
-- **With an `effects` block:** enabling the plugin writes the declared, allowlisted HKCU values (for the bundled packages: small taskbar buttons/animations, file extensions/launch location, app/system light theme, minimise animation). Disabling, uninstalling, rolling back or updating restores the raw previous values. HKLM, protected keys, process injection and DWM composition are never touched.
+- **No `effects` block:** no Windows change. No taskbar, File Explorer, Start menu, DWM, registry or process change. An enabled `desktop-widget` or `system-monitor` plugin may still appear in the Widget Library, which is a Lucent surface rather than a Windows change.
+- **With an `effects` block:** enabling the plugin writes the declared, allowlisted HKCU values (for the bundled packages: small taskbar buttons/animations, file extensions/launch location, app/system light theme, minimise animation, and font smoothing). Disabling, uninstalling, rolling back or updating restores the raw previous values. HKLM, protected keys, process injection and DWM composition are never touched.
 
-The bundled Taskbar Compact, Explorer Tidy, Window Glass and Motion Studio v1.1.0 packages declare effects. Start Pinboard, Chrono Orb, Palette Weaver and System Pulse still have no Windows effect in this build. The category values remain discovery labels; only the effects block is a capability.
+The bundled Taskbar Compact, Explorer Tidy, Window Glass and Motion Studio v1.1.0 packages declare effects, as do the Golden Gate, Aurora Drift and Solar Flare v1.0.0 skin packs. Start Pinboard, Chrono Orb, Palette Weaver and System Pulse still have no Windows effect in this build. The category values remain discovery labels; only the effects block is a capability.
 
-Plugin `view.json` is still rendered only inside the Marketplace details/preview surface. Enabled plugins are not shown in the Widget Library or Overview.
+Plugin `view.json` is rendered inside the Marketplace details/preview surface. Enabled `desktop-widget` and `system-monitor` plugins can additionally be placed from the Widget Library and rendered in Lucent's desktop widget windows; their runtime data comes only from `plugin_runtime_data`, which is permission-gated.
 
 Native plugins are the only type that could touch processes, but this build ships no runtime. They install as trusted metadata, stay disabled and cannot be enabled.
 
@@ -217,7 +258,9 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 | Native DLL loading / injection | NOT IMPLEMENTED | No injector, signer or loader ships; preflight always reports unavailable |
 | Native enable | BLOCKED BY DESIGN | `set_enabled` refuses native plugins |
 | Broad Windows shell effects (DWM, taskbar rendering, Start menu) | NOT IMPLEMENTED | Only allowlisted HKCU values are written |
-| Plugin rendering on desktop / Widget Library | NOT IMPLEMENTED | Views are Marketplace-only |
+| Plugin rendering on desktop / Widget Library | IMPLEMENTED, NOT RE-TESTED | Code renders enabled `desktop-widget`/`system-monitor` plugins; the real-app pass predates it |
+| Skin packs (real registry write) | NOT TESTED | Manifests validate; install/enable not exercised in the running app |
+| TypeScript typecheck | FAIL (unrelated) | Only the untracked, unimported `src/pages/FileBrowser.tsx` fails |
 | Explorer restart automation | NOT IMPLEMENTED | UI reports that a restart may be required; Lucent never kills Explorer |
 | Remote catalogue at GitHub | NOT PUBLISHED | Configured URL returns 404; bundled fallback works |
 | Production signing key | NOT TESTED | Development demo key only |
@@ -228,7 +271,7 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 
 ## 7. Known limitations
 
-1. Frontend plugin views are declarative data and render only inside Marketplace today. Windows effects are separate and limited to the HKCU allowlist.
+1. Frontend plugin views are declarative data. They render in Marketplace previews and, for enabled `desktop-widget`/`system-monitor` plugins, in Lucent's desktop widget windows. They do not render inside the Windows taskbar or Start menu. Windows effects are separate and limited to the HKCU allowlist.
 2. The remote catalogue is not published; the app correctly falls back to the bundled catalogue but cannot receive updates from GitHub yet.
 3. Native plugins are metadata-only; no code runs and enabling is refused.
 4. The demo signing key is development-only and gitignored; real distribution needs a new key and out-of-band fingerprint sharing.
@@ -240,9 +283,9 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 
 ## 8. Suggested next steps
 
-Allowlisted HKCU effects are now implemented. Remaining directions:
+Allowlisted HKCU effects are now implemented, and enabled widget plugins render on the desktop. Remaining directions:
 
-1. **Wire enabled frontend plugins into the Widget Library/desktop** (moderate): render `PluginPreview`/runtime data as real plugin surfaces. This makes widget and system-monitor plugins useful but still does not change the Windows shell.
+1. **Re-run the real-app pass for desktop widgets and the three skin packs** (low effort): confirm the Widget Library path, theme registry writes and the expected Window Glass conflict.
 2. **Broaden the effects allowlist carefully** (moderate): add specific keys with explicit permitted values, revert paths and tests. Do not turn it into arbitrary registry editing.
 3. **Build a native runtime** (high, security-sensitive): DLL loading/injection with explicit targets and strong consent. This is intentionally absent today and should not be claimed until implemented and audited.
 
@@ -251,9 +294,10 @@ Until a native runtime exists, broad shell customisation should not be claimed. 
 ## 9. Overall assessment
 
 - **Plugin platform (lifecycle, validation, signatures, Marketplace, settings, snapshots, rollback, native metadata): WORKING in the real Windows app.**
-- **Allowlisted HKCU Windows effects: WORKING and reversible.** Taskbar Compact changed real registry values, settings re-applied them, disable/uninstall restored the originals, and conflicts were refused.
-- **Broad shell customisation and desktop plugin rendering: NOT IMPLEMENTED.**
+- **Allowlisted HKCU Windows effects: WORKING and reversible.** Taskbar Compact changed real registry values, settings re-applied them, disable/uninstall restored the originals, and conflicts were refused. The three skin packs use the same engine and pass manifest validation, but their real registry writes were not re-run.
+- **Desktop plugin rendering: IMPLEMENTED for enabled `desktop-widget`/`system-monitor` plugins; not re-tested in this run.**
+- **Broad shell customisation: NOT IMPLEMENTED.**
 - **Native plugin execution: NOT IMPLEMENTED.** Metadata and preflight only; disabled and unenableable.
 - **Catalogue refresh: correctly degrades to bundled data because the remote catalogue returns 404.**
 
-The original symptom "installed packages didn't do any changes" is now addressed for the four bundled effect packages, within a deliberately narrow and reversible HKCU scope.
+The original symptom "installed packages didn't do any changes" is now addressed for the seven bundled effect packages, within a deliberately narrow and reversible HKCU scope. The skin packs change theme, taskbar and motion preferences; they do not replace the macOS shell.

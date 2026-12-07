@@ -1,0 +1,200 @@
+{
+  "packageFormat": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "lucent.aurora-drift-skinpack",
+    "name": "Aurora Drift SkinPack",
+    "description": "A dark aurora-inspired palette preset for Windows 10 and 11: dark app/shell theme, compact taskbar buttons, taskbar animations off and reduced window motion. Reversible through Lucent's HKCU effects.",
+    "version": "1.0.0",
+    "author": "Lucent Labs",
+    "homepage": "https://github.com/ChaminduNevandith/Lucent",
+    "license": "MIT",
+    "category": "theme",
+    "type": "frontend",
+    "compatibility": {
+      "windows": [
+        "10",
+        "11"
+      ],
+      "minBuild": 19041,
+      "maxBuild": null,
+      "architectures": [
+        "x64"
+      ]
+    },
+    "permissions": [
+      "system:registry-hkcu"
+    ],
+    "dependencies": [],
+    "config": [
+      {
+        "description": "Writes the per-user app and shell light-theme flags.",
+        "options": [
+          {
+            "value": "0",
+            "label": "Dark"
+          },
+          {
+            "value": "1",
+            "label": "Light"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "appearance",
+        "label": "Appearance",
+        "type": "select",
+        "default": "0"
+      },
+      {
+        "description": "Writes TaskbarSmallIcons for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "smallIcons",
+        "label": "Small taskbar buttons",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "description": "Writes TaskbarAnimations for the current user.",
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "taskbarAnimations",
+        "label": "Taskbar animations",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "description": "Writes the per-user MinAnimate preference.",
+        "options": [
+          {
+            "value": "0",
+            "label": "No animation"
+          },
+          {
+            "value": "1",
+            "label": "Animate"
+          }
+        ],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "windowAnimation",
+        "label": "Window minimise/maximise animation",
+        "type": "select",
+        "default": "0"
+      },
+      {
+        "description": null,
+        "options": [],
+        "min": null,
+        "max": null,
+        "step": null,
+        "placeholder": null,
+        "key": "accent",
+        "label": "Preview accent",
+        "type": "color",
+        "default": "#7BE0D1"
+      }
+    ],
+    "entryPoint": "view.json",
+    "ui": {
+      "layout": "stack",
+      "elements": [
+        {
+          "type": "heading",
+          "value": "Aurora Drift SkinPack"
+        },
+        {
+          "type": "text",
+          "value": "Cool dark surfaces with a teal edge and quieter motion."
+        },
+        {
+          "type": "list",
+          "label": "Reversible Windows effects",
+          "value": "Dark app and shell theme|Small taskbar buttons|Taskbar animations off|Window motion off"
+        },
+        {
+          "type": "badge",
+          "label": "Skin pack · Windows 10/11"
+        }
+      ]
+    },
+    "native": null,
+    "effects": {
+      "restartExplorer": true,
+      "registry": [
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "AppsUseLightTheme",
+          "kind": "dword",
+          "configKey": "appearance",
+          "description": "Switches apps between the light and dark theme."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "value": "SystemUsesLightTheme",
+          "kind": "dword",
+          "configKey": "appearance",
+          "description": "Switches the Windows shell between the light and dark theme."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarSmallIcons",
+          "kind": "dword",
+          "configKey": "smallIcons",
+          "description": "Switches the per-user taskbar between small and normal buttons."
+        },
+        {
+          "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "value": "TaskbarAnimations",
+          "kind": "dword",
+          "configKey": "taskbarAnimations",
+          "description": "Turns taskbar button animations on or off."
+        },
+        {
+          "key": "Control Panel\\Desktop\\WindowMetrics",
+          "value": "MinAnimate",
+          "kind": "string",
+          "configKey": "windowAnimation",
+          "description": "Turns the minimise and maximise animation on or off."
+        }
+      ]
+    },
+    "screenshots": [
+      {
+        "title": "Aurora dark surface",
+        "accent": "#7be0d1"
+      },
+      {
+        "title": "Taskbar preset",
+        "accent": "#3f7f8a"
+      }
+    ],
+    "changelog": "First release: dark aurora palette with compact taskbar and reduced motion, applied through allowlisted HKCU effects.",
+    "tags": [
+      "aurora",
+      "skin",
+      "theme",
+      "dark",
+      "windows-10",
+      "windows-11"
+    ]
+  },
+  "files": [
+    {
+      "path": "view.json",
+      "content": "{\n  \"layout\": \"stack\",\n  \"elements\": [\n    {\n      \"type\": \"heading\",\n      \"value\": \"Aurora Drift SkinPack\"\n    },\n    {\n      \"type\": \"text\",\n      \"value\": \"Cool dark surfaces with a teal edge and quieter motion.\"\n    },\n    {\n      \"type\": \"list\",\n      \"label\": \"Reversible Windows effects\",\n      \"value\": \"Dark app and shell theme|Small taskbar buttons|Taskbar animations off|Window motion off\"\n    },\n    {\n      \"type\": \"badge\",\n      \"label\": \"Skin pack · Windows 10/11\"\n    }\n  ]\n}"
+    }
+  ],
+  "notes": null
+}

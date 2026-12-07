@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Lucent Plugin Catalogue",
-  "generatedAt": "2026-12-06T04:24:34.135Z",
+  "generatedAt": "2026-12-07T02:09:49.175Z",
   "notices": [
     "Frontend plugins are declarative data rendered by Lucent. They do not execute JavaScript.",
     "Native plugins are browse-only here: install one from a local folder to inspect it. This build ships no injector.",
@@ -1328,6 +1328,667 @@
       "downloads": 22750,
       "rating": 4.9,
       "changelog": "Adds a disk usage bar, compact density and a configurable sampling interval."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.macos-golden-gate-skinpack",
+        "name": "macOS 27 Golden Gate SkinPack",
+        "description": "A macOS-inspired theme preset for Windows 10 and 11. Applies a light or dark app/shell theme, taskbar size and animation preferences, and window motion through Lucent's allowlisted HKCU effects. It does not install macOS, change DWM rendering or add a Dock.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "theme",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": "Writes the per-user app and shell light-theme flags.",
+            "options": [
+              {
+                "value": "1",
+                "label": "Light"
+              },
+              {
+                "value": "0",
+                "label": "Dark"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "appearance",
+            "label": "Appearance",
+            "type": "select",
+            "default": "1"
+          },
+          {
+            "description": "Writes TaskbarSmallIcons for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "smallIcons",
+            "label": "Small taskbar buttons",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes TaskbarAnimations for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "taskbarAnimations",
+            "label": "Taskbar animations",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": "Writes the per-user MinAnimate preference.",
+            "options": [
+              {
+                "value": "1",
+                "label": "Animate"
+              },
+              {
+                "value": "0",
+                "label": "No animation"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "windowAnimation",
+            "label": "Window minimise/maximise animation",
+            "type": "select",
+            "default": "1"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Preview accent",
+            "type": "color",
+            "default": "#8FB8FF"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "macOS 27 Golden Gate SkinPack"
+            },
+            {
+              "type": "text",
+              "value": "A macOS-inspired preset built from Windows settings, not a shell replacement."
+            },
+            {
+              "type": "list",
+              "label": "Reversible Windows effects",
+              "value": "App and shell light/dark theme|Taskbar button size|Taskbar animations|Window motion"
+            },
+            {
+              "type": "badge",
+              "label": "Skin pack · Windows 10/11"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": true,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "AppsUseLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches apps between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "SystemUsesLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches the Windows shell between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarSmallIcons",
+              "kind": "dword",
+              "configKey": "smallIcons",
+              "description": "Switches the per-user taskbar between small and normal buttons."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarAnimations",
+              "kind": "dword",
+              "configKey": "taskbarAnimations",
+              "description": "Turns taskbar button animations on or off."
+            },
+            {
+              "key": "Control Panel\\Desktop\\WindowMetrics",
+              "value": "MinAnimate",
+              "kind": "string",
+              "configKey": "windowAnimation",
+              "description": "Turns the minimise and maximise animation on or off."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Golden Gate light theme",
+            "accent": "#8fb8ff"
+          },
+          {
+            "title": "Golden Gate dark theme",
+            "accent": "#5b6c8f"
+          },
+          {
+            "title": "Taskbar and motion preset",
+            "accent": "#e8d48b"
+          }
+        ],
+        "changelog": "First release: macOS-inspired light/dark theme, taskbar and window-motion preset. Uses only allowlisted HKCU effects.",
+        "tags": [
+          "macos",
+          "skin",
+          "theme",
+          "golden-gate",
+          "windows-10",
+          "windows-11"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.macos-golden-gate-skinpack-1.0.0.json",
+          "sha256": "4ce5579d6bc65bdb44193c634bd98151a8ae8da7f0e1c5f9cf1a8cb61b4c503c",
+          "signature": "981b30a52adabb19e377c73b012ee9371e9a12fe89b42a475163e876f04be01bdbc97c660e5e8cfef8448c30980440ee1f59d9276e6e52db67375fc4aa08e50d",
+          "keyId": "lucent-labs-2026",
+          "size": 6274,
+          "publishedAt": "2026-12-07T09:00:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": true,
+      "downloads": 24180,
+      "rating": 4.7,
+      "changelog": "First release: macOS-inspired light/dark theme, taskbar and window-motion preset. Uses only allowlisted HKCU effects."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.aurora-drift-skinpack",
+        "name": "Aurora Drift SkinPack",
+        "description": "A dark aurora-inspired palette preset for Windows 10 and 11: dark app/shell theme, compact taskbar buttons, taskbar animations off and reduced window motion. Reversible through Lucent's HKCU effects.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "theme",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": "Writes the per-user app and shell light-theme flags.",
+            "options": [
+              {
+                "value": "0",
+                "label": "Dark"
+              },
+              {
+                "value": "1",
+                "label": "Light"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "appearance",
+            "label": "Appearance",
+            "type": "select",
+            "default": "0"
+          },
+          {
+            "description": "Writes TaskbarSmallIcons for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "smallIcons",
+            "label": "Small taskbar buttons",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": "Writes TaskbarAnimations for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "taskbarAnimations",
+            "label": "Taskbar animations",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes the per-user MinAnimate preference.",
+            "options": [
+              {
+                "value": "0",
+                "label": "No animation"
+              },
+              {
+                "value": "1",
+                "label": "Animate"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "windowAnimation",
+            "label": "Window minimise/maximise animation",
+            "type": "select",
+            "default": "0"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Preview accent",
+            "type": "color",
+            "default": "#7BE0D1"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Aurora Drift SkinPack"
+            },
+            {
+              "type": "text",
+              "value": "Cool dark surfaces with a teal edge and quieter motion."
+            },
+            {
+              "type": "list",
+              "label": "Reversible Windows effects",
+              "value": "Dark app and shell theme|Small taskbar buttons|Taskbar animations off|Window motion off"
+            },
+            {
+              "type": "badge",
+              "label": "Skin pack · Windows 10/11"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": true,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "AppsUseLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches apps between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "SystemUsesLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches the Windows shell between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarSmallIcons",
+              "kind": "dword",
+              "configKey": "smallIcons",
+              "description": "Switches the per-user taskbar between small and normal buttons."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarAnimations",
+              "kind": "dword",
+              "configKey": "taskbarAnimations",
+              "description": "Turns taskbar button animations on or off."
+            },
+            {
+              "key": "Control Panel\\Desktop\\WindowMetrics",
+              "value": "MinAnimate",
+              "kind": "string",
+              "configKey": "windowAnimation",
+              "description": "Turns the minimise and maximise animation on or off."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Aurora dark surface",
+            "accent": "#7be0d1"
+          },
+          {
+            "title": "Taskbar preset",
+            "accent": "#3f7f8a"
+          }
+        ],
+        "changelog": "First release: dark aurora palette with compact taskbar and reduced motion, applied through allowlisted HKCU effects.",
+        "tags": [
+          "aurora",
+          "skin",
+          "theme",
+          "dark",
+          "windows-10",
+          "windows-11"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.aurora-drift-skinpack-1.0.0.json",
+          "sha256": "5c36973056a02421db9f6bc7f41a62b3eb217966f1c90dd35df12f7240e240b1",
+          "signature": "9f57c49f8ea15dd6b36c8a61618289f8d3119f61091c6e7598d9a74836a40419e1f75512d36486b3d14a445b0f144e33f62a6998ca02d3dd5ce84a307cfcdc04",
+          "keyId": "lucent-labs-2026",
+          "size": 6042,
+          "publishedAt": "2026-12-07T09:10:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 9360,
+      "rating": 4.4,
+      "changelog": "First release: dark aurora palette with compact taskbar and reduced motion, applied through allowlisted HKCU effects."
+    },
+    {
+      "manifest": {
+        "schemaVersion": 1,
+        "id": "lucent.solar-flare-skinpack",
+        "name": "Solar Flare SkinPack",
+        "description": "A warm light-theme preset for Windows 10 and 11: light app/shell theme, normal taskbar buttons, animated taskbar and windows, and ClearType font smoothing. Reversible through Lucent's HKCU effects.",
+        "version": "1.0.0",
+        "author": "Lucent Labs",
+        "homepage": "https://github.com/ChaminduNevandith/Lucent",
+        "license": "MIT",
+        "category": "theme",
+        "type": "frontend",
+        "compatibility": {
+          "windows": [
+            "10",
+            "11"
+          ],
+          "minBuild": 19041,
+          "maxBuild": null,
+          "architectures": [
+            "x64"
+          ]
+        },
+        "permissions": [
+          "system:registry-hkcu"
+        ],
+        "dependencies": [],
+        "config": [
+          {
+            "description": "Writes the per-user app and shell light-theme flags.",
+            "options": [
+              {
+                "value": "1",
+                "label": "Light"
+              },
+              {
+                "value": "0",
+                "label": "Dark"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "appearance",
+            "label": "Appearance",
+            "type": "select",
+            "default": "1"
+          },
+          {
+            "description": "Writes TaskbarSmallIcons for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "smallIcons",
+            "label": "Small taskbar buttons",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "description": "Writes TaskbarAnimations for the current user.",
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "taskbarAnimations",
+            "label": "Taskbar animations",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "description": "Writes the per-user MinAnimate preference.",
+            "options": [
+              {
+                "value": "1",
+                "label": "Animate"
+              },
+              {
+                "value": "0",
+                "label": "No animation"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "windowAnimation",
+            "label": "Window minimise/maximise animation",
+            "type": "select",
+            "default": "1"
+          },
+          {
+            "description": "Writes the per-user FontSmoothing preference.",
+            "options": [
+              {
+                "value": "2",
+                "label": "ClearType"
+              },
+              {
+                "value": "1",
+                "label": "Standard"
+              },
+              {
+                "value": "0",
+                "label": "Off"
+              }
+            ],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "fontSmoothing",
+            "label": "Font smoothing",
+            "type": "select",
+            "default": "2"
+          },
+          {
+            "description": null,
+            "options": [],
+            "min": null,
+            "max": null,
+            "step": null,
+            "placeholder": null,
+            "key": "accent",
+            "label": "Preview accent",
+            "type": "color",
+            "default": "#F2B36B"
+          }
+        ],
+        "entryPoint": "view.json",
+        "ui": {
+          "layout": "stack",
+          "elements": [
+            {
+              "type": "heading",
+              "value": "Solar Flare SkinPack"
+            },
+            {
+              "type": "text",
+              "value": "Warm light surfaces with animated window transitions."
+            },
+            {
+              "type": "list",
+              "label": "Reversible Windows effects",
+              "value": "Light app and shell theme|Normal taskbar buttons|Taskbar animations on|Window motion on|ClearType"
+            },
+            {
+              "type": "badge",
+              "label": "Skin pack · Windows 10/11"
+            }
+          ]
+        },
+        "native": null,
+        "effects": {
+          "restartExplorer": true,
+          "registry": [
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "AppsUseLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches apps between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+              "value": "SystemUsesLightTheme",
+              "kind": "dword",
+              "configKey": "appearance",
+              "description": "Switches the Windows shell between the light and dark theme."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarSmallIcons",
+              "kind": "dword",
+              "configKey": "smallIcons",
+              "description": "Switches the per-user taskbar between small and normal buttons."
+            },
+            {
+              "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+              "value": "TaskbarAnimations",
+              "kind": "dword",
+              "configKey": "taskbarAnimations",
+              "description": "Turns taskbar button animations on or off."
+            },
+            {
+              "key": "Control Panel\\Desktop\\WindowMetrics",
+              "value": "MinAnimate",
+              "kind": "string",
+              "configKey": "windowAnimation",
+              "description": "Turns the minimise and maximise animation on or off."
+            },
+            {
+              "key": "Control Panel\\Desktop",
+              "value": "FontSmoothing",
+              "kind": "string",
+              "configKey": "fontSmoothing",
+              "description": "Selects the per-user font smoothing mode."
+            }
+          ]
+        },
+        "screenshots": [
+          {
+            "title": "Solar light surface",
+            "accent": "#f2b36b"
+          },
+          {
+            "title": "ClearType preset",
+            "accent": "#ffd9a8"
+          }
+        ],
+        "changelog": "First release: warm light palette with animated windows and ClearType, applied through allowlisted HKCU effects.",
+        "tags": [
+          "solar",
+          "flare",
+          "skin",
+          "theme",
+          "light",
+          "windows-10",
+          "windows-11"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://raw.githubusercontent.com/ChaminduNevandith/Lucent/main/catalogue/packages/lucent.solar-flare-skinpack-1.0.0.json",
+          "sha256": "c297a84b28c7ad5c76cd98d12e0d9ee561864f8c3b6c54133230ac7af77488dd",
+          "signature": "8c11339c1cee279942ddd5263d3fa79b5b22dc5fa7cd9fb4760d0c717b15d53b990f45d41444eb5d088a246fe854e0eb6683b2fd59070338f28ea1ff46b2ad09",
+          "keyId": "lucent-labs-2026",
+          "size": 6875,
+          "publishedAt": "2026-12-07T09:20:00Z",
+          "minAppVersion": "0.1.0"
+        }
+      ],
+      "featured": false,
+      "downloads": 7140,
+      "rating": 4.3,
+      "changelog": "First release: warm light palette with animated windows and ClearType, applied through allowlisted HKCU effects."
     },
     {
       "manifest": {

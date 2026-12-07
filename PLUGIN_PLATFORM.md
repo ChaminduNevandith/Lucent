@@ -62,16 +62,22 @@ The category values (`taskbar`, `file-explorer`, `window-appearance`,
 `window-animation`, `start-menu`, `theme`, …) are discovery labels. A package
 becomes a real Windows change only when its manifest declares allowlisted
 `effects`; the bundled Taskbar Compact, Explorer Tidy, Window Glass and Motion
-Studio packages do. Their declarative views are rendered in Marketplace
-previews; only `desktop-widget` and `system-monitor` plugins can be placed on
+Studio packages do, and so do the Golden Gate, Aurora Drift and Solar Flare
+skin-pack presets. Their declarative views are rendered in Marketplace
+previews; `desktop-widget` and `system-monitor` plugins can also be placed on
 the desktop.
+
+The three skin packs are theme presets, not macOS emulation. They combine
+allowlisted app/shell light-dark flags, taskbar size and animation flags, window
+motion and (for Solar Flare) font smoothing. They do not install a Dock, change
+DWM rendering, replace the Start menu or otherwise make Windows look like macOS.
 
 Native plugins are the only type that could change processes directly, and this
 build ships **no injector and no runtime**. Native plugins install as trusted
 metadata, stay disabled, and cannot be enabled.
 
 **Bottom line:** install/validation/signatures/lifecycle/Marketplace/snapshots/
-rollback are real, and four bundled packages now make real, reversible HKCU
+rollback are real, and seven bundled packages now make real, reversible HKCU
 changes. Declarative plugin widgets render on the desktop; broad shell
 customisation and native code are not implemented. See "Making plugins visible"
 below for what remains.
@@ -479,8 +485,9 @@ Explicit non-claims:
 
 ## Making plugins visible
 
-Allowlisted HKCU effects are implemented and are used by four bundled packages.
-What remains:
+Allowlisted HKCU effects are implemented and are used by seven bundled packages,
+including the macOS-inspired Golden Gate, Aurora Drift and Solar Flare skin
+presets. What remains:
 
 1. **Broaden the effects surface carefully** (moderate effort). Any new key must
    be added to the built-in allowlist, with permitted values and an explicit

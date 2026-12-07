@@ -87,6 +87,22 @@ pub fn validate_catalogue(catalogue: &Catalogue) -> Result<(), String> {
     Ok(())
 }
 
+/// Parses a catalogue `generatedAt` value.
+///
+/// Returns `None` for values that are not RFC 3339 so callers can skip the
+/// comparison instead of guessing which catalogue is newer.
+pub fn parse_generated_at(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    chrono::DateTime::parse_from_rfc3339(value).ok()
+}
+
+/// True when `candidate` was generated before `reference`.
+pub fn is_older_than(candidate: &str, reference: &str) -> bool {
+    match (parse_generated_at(candidate), parse_generated_at(reference)) {
+        (Some(candidate), Some(reference)) => candidate < reference,
+        _ => false,
+    }
+}
+
 pub async fn fetch_catalogue(url: &str) -> Result<Catalogue, String> {
     if !(url.starts_with("https://") || url.starts_with("http://localhost")) {
         return Err("Catalogue URL must use HTTPS.".into());
@@ -147,5 +163,26 @@ mod tests {
                 category.key()
             );
         }
+    }
+
+    #[test]
+    fn generated_at_comparison_handles_offsets_and_invalid_values() {
+        assert!(is_older_than(
+            "2026-12-06T04:24:34.135Z",
+            "2026-12-07T02:09:49.175Z"
+        ));
+        assert!(!is_older_than(
+            "2026-12-07T02:09:49.175Z",
+            "2026-12-06T04:24:34.135Z"
+        ));
+        // Equal timestamps are not "older", so a rebuild with the same
+        // catalogue still refreshes.
+        assert!(!is_older_than(
+            "2026-12-07T02:09:49.175Z",
+            "2026-12-07T02:09:49.175Z"
+        ));
+        // Unparseable values fall back to accepting the candidate.
+        assert!(!is_older_than("not-a-date", "2026-12-07T02:09:49.175Z"));
+        assert!(!is_older_than("2026-12-07T02:09:49.175Z", "not-a-date"));
     }
 }

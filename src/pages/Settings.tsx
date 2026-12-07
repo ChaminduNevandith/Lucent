@@ -25,6 +25,7 @@ import { useUiStore } from "../stores/ui";
 import { useAppInfo } from "../hooks/useSystem";
 import { commands, errorMessage, isTauri } from "../lib/tauri";
 import { Button } from "../components/ui/Button";
+import { CopyErrorButton } from "../components/ui/CopyErrorButton";
 import { Panel, SectionHeader } from "../components/ui/Panel";
 import { SettingRow } from "../components/ui/Field";
 import { Toggle } from "../components/ui/Toggle";
@@ -360,9 +361,14 @@ export function SettingsPage() {
             <SectionHeader eyebrow="Data" title="Local configuration" />
             <div className="mt-3">
               {appInfoError && (
-                <p role="status" className="mb-2 text-[10px] text-[#ffb4b4]">
-                  Could not load application details: {appInfoError}
-                </p>
+                <div role="status" className="mb-2 flex items-start gap-2 text-[10px] text-[#ffb4b4]">
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    Could not load application details: {appInfoError}
+                  </p>
+                  <CopyErrorButton
+                    text={`Could not load application details: ${appInfoError}`}
+                  />
+                </div>
               )}
               <SettingRow
                 icon={<FolderOpen size={14} />}

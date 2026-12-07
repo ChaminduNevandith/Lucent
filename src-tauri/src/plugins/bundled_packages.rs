@@ -5,47 +5,25 @@
 //! published in `catalogue/index.json`. Bundled copies are used when the
 //! GitHub-hosted package cannot be reached, and the hash is verified either way.
 
+#[rustfmt::skip]
 pub fn package(id: &str, version: &str) -> Option<&'static str> {
     match (id, version) {
-        ("lucent.chrono-orb", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.chrono-orb-1.0.0.json"
-        )),
-        ("lucent.palette-weaver", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.palette-weaver-1.0.0.json"
-        )),
-        ("lucent.taskbar-compact", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.taskbar-compact-1.0.0.json"
-        )),
-        ("lucent.taskbar-compact", "1.1.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.taskbar-compact-1.1.0.json"
-        )),
-        ("lucent.explorer-tidy", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.explorer-tidy-1.0.0.json"
-        )),
-        ("lucent.explorer-tidy", "1.1.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.explorer-tidy-1.1.0.json"
-        )),
-        ("lucent.window-glass", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.window-glass-1.0.0.json"
-        )),
-        ("lucent.window-glass", "1.1.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.window-glass-1.1.0.json"
-        )),
-        ("lucent.motion-studio", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.motion-studio-1.0.0.json"
-        )),
-        ("lucent.motion-studio", "1.1.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.motion-studio-1.1.0.json"
-        )),
-        ("lucent.start-pinboard", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.start-pinboard-1.0.0.json"
-        )),
-        ("lucent.system-pulse", "1.0.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.system-pulse-1.0.0.json"
-        )),
-        ("lucent.system-pulse", "1.1.0") => Some(include_str!(
-            "../../../catalogue/packages/lucent.system-pulse-1.1.0.json"
-        )),
+        ("lucent.chrono-orb", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.chrono-orb-1.0.0.json")),
+        ("lucent.palette-weaver", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.palette-weaver-1.0.0.json")),
+        ("lucent.taskbar-compact", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.taskbar-compact-1.0.0.json")),
+        ("lucent.taskbar-compact", "1.1.0") => Some(include_str!("../../../catalogue/packages/lucent.taskbar-compact-1.1.0.json")),
+        ("lucent.explorer-tidy", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.explorer-tidy-1.0.0.json")),
+        ("lucent.explorer-tidy", "1.1.0") => Some(include_str!("../../../catalogue/packages/lucent.explorer-tidy-1.1.0.json")),
+        ("lucent.window-glass", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.window-glass-1.0.0.json")),
+        ("lucent.window-glass", "1.1.0") => Some(include_str!("../../../catalogue/packages/lucent.window-glass-1.1.0.json")),
+        ("lucent.motion-studio", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.motion-studio-1.0.0.json")),
+        ("lucent.motion-studio", "1.1.0") => Some(include_str!("../../../catalogue/packages/lucent.motion-studio-1.1.0.json")),
+        ("lucent.start-pinboard", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.start-pinboard-1.0.0.json")),
+        ("lucent.system-pulse", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.system-pulse-1.0.0.json")),
+        ("lucent.system-pulse", "1.1.0") => Some(include_str!("../../../catalogue/packages/lucent.system-pulse-1.1.0.json")),
+        ("lucent.macos-golden-gate-skinpack", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.macos-golden-gate-skinpack-1.0.0.json")),
+        ("lucent.aurora-drift-skinpack", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.aurora-drift-skinpack-1.0.0.json")),
+        ("lucent.solar-flare-skinpack", "1.0.0") => Some(include_str!("../../../catalogue/packages/lucent.solar-flare-skinpack-1.0.0.json")),
         _ => None,
     }
 }
