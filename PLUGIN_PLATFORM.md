@@ -386,6 +386,15 @@ The app validates the catalogue before use. If GitHub cannot be reached, the
 bundled offline catalogue remains available and is still verified at install
 time. Native catalogue entries have empty `versions` and are browse-only.
 
+Catalogue freshness is guarded in both directions:
+
+- A refresh whose `generatedAt` is older than the bundled catalogue is refused
+  with a visible message, and the bundled entries stay active. This prevents a
+  lagging GitHub copy from hiding modules that the installed app ships.
+- A cache written by an older build is ignored at startup for the same reason.
+- A catalogue with an unparseable `generatedAt` is accepted rather than blocked,
+  so a malformed timestamp cannot make refresh impossible.
+
 ## Lifecycle
 
 1. **Discover** — load the bundled catalogue, then optionally refresh from GitHub.
@@ -505,12 +514,30 @@ by themselves change Windows. Desktop widget rendering is a Lucent surface;
 Windows modifications still require the allowlisted effects block described
 above.
 
+## Error reporting
+
+Errors are shown as toasts and inline panels. Every error surface has a copy
+action that places the exact visible title and description on the system
+clipboard, which makes support reports practical without screenshots.
+
+- `src/lib/clipboard.ts` writes through `tauri-plugin-clipboard-manager`
+  (`clipboard-manager:allow-write-text`) so it works even when the WebView is
+  not focused. In the browser preview it falls back to `navigator.clipboard`
+  and then a hidden textarea with `execCommand("copy")`.
+- `src/components/ui/CopyErrorButton.tsx` is the shared button. It shows a check
+  for a moment after a successful copy.
+- Error toasts stay visible for 9 seconds instead of 4.2 seconds so the action
+  is reachable.
+- The same button is used for marketplace store/catalogue errors, plugin
+  verification errors, plugin widget runtime errors and the Settings app-info
+  error.
+
 ## Relevant source files
 
 - `src-tauri/src/plugins/types.rs` — manifests, packages, catalogue, permissions
 - `src-tauri/src/plugins/validate.rs` — manifest/package/view/settings/signature validation
 - `src-tauri/src/plugins/store.rs` — registry, snapshots, cache and atomic writes
-- `src-tauri/src/plugins/catalogue.rs` — bundled and GitHub catalogue loading
+- `src-tauri/src/plugins/catalogue.rs` — bundled and GitHub catalogue loading with freshness guard
 - `src-tauri/src/plugins/service.rs` — lifecycle, dependency resolution, rollback
 - `src-tauri/src/plugins/effects.rs` — HKCU allowlist, apply/revert/backup and tests
 - `src-tauri/src/plugins/native.rs` — preflight and process-target policy
@@ -520,4 +547,6 @@ above.
 - `src/pages/Widgets.tsx` — built-in and installed plugin Widget Library
 - `src/components/marketplace/*` — plugin details, settings and preview renderer
 - `src/lib/pluginUi.ts` — category, permission, status and version helpers
+- `src/lib/clipboard.ts` — clipboard helper for copyable errors
+- `src/components/ui/CopyErrorButton.tsx` — shared copy-error button
 - `catalogue/build-catalogue.mjs` — demo catalogue and signature generator

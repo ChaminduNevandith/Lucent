@@ -51,6 +51,7 @@ export default function App() {
   const page = useUiStore((s) => s.page);
   const setPage = useUiStore((s) => s.setPage);
   const openDrawer = useUiStore((s) => s.openWidgetDrawer);
+  const toast = useUiStore((s) => s.toast);
   const animationsEnabled = motionEnabled(config);
   useThemeEffect(config);
   const Page = pages[page];
@@ -58,6 +59,16 @@ export default function App() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void on<string>("wallpaper-error", (message) => {
+      toast("Wallpaper playback issue", message, "error");
+    }).then((stop) => {
+      unlisten = stop;
+    });
+    return () => unlisten?.();
+  }, [toast]);
 
   useEffect(() => {
     document.body.classList.remove("widget-mode");

@@ -61,24 +61,7 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
     if monitors.is_empty() {
         return Err("Windows did not report any displays.".into());
     }
-    let (host, use_progman_fallback) = find_wallpaper_host()?;
-    if use_progman_fallback {
-        let mut host_rect = RECT::default();
-        unsafe {
-            GetWindowRect(host, &mut host_rect)
-                .map_err(|error| format!("Could not read the Windows desktop bounds: {error}"))?;
-        }
-        if monitors.iter().any(|monitor| {
-            monitor.x < host_rect.left
-                || monitor.y < host_rect.top
-                || monitor.x + monitor.width as i32 > host_rect.right
-                || monitor.y + monitor.height as i32 > host_rect.bottom
-        }) {
-            return Err(
-                "Windows did not provide a wallpaper layer spanning all connected displays.".into(),
-            );
-        }
-    }
+    let (host, use_progman_fallback) = find_wallpaper_host(&monitors)?;
     let mut active_labels = HashSet::new();
 
     for monitor in &monitors {
@@ -208,7 +191,7 @@ fn attach_to_desktop(
                 0,
                 0,
                 0,
-                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
             )
             .map_err(|error| format!("Could not restore wallpaper layer order: {error}"))?;
         }
@@ -227,11 +210,7 @@ fn attach_to_desktop(
         return Err("The wallpaper window could not be attached to the desktop.".into());
     }
 
-    let was_visible = window.is_visible().unwrap_or(false);
-    let mut flags = SWP_NOACTIVATE | SWP_FRAMECHANGED;
-    if was_visible {
-        flags |= SWP_SHOWWINDOW;
-    }
+    let flags = SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW;
     unsafe {
         SetWindowPos(
             hwnd,
@@ -247,25 +226,61 @@ fn attach_to_desktop(
     Ok(())
 }
 
-fn find_wallpaper_host() -> Result<(HWND, bool), String> {
+fn find_wallpaper_host(monitors: &[MonitorInfo]) -> Result<(HWND, bool), String> {
     let program_manager = unsafe {
         FindWindowW(w!("Progman"), PCWSTR::null())
             .map_err(|error| format!("Could not locate the Windows desktop: {error}"))?
     };
     request_workerw(program_manager, WPARAM(0), LPARAM(0));
-    if let Some(host) = find_existing_workerw() {
+    if let Some(host) =
+        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
+    {
         return Ok((host, false));
     }
 
     request_workerw(program_manager, WPARAM(0xD), LPARAM(1));
-    if let Some(host) = find_existing_workerw() {
+    if let Some(host) =
+        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
+    {
+        return Ok((host, false));
+    }
+
+    if let Some(host) = find_covering_workerw(monitors) {
         return Ok((host, false));
     }
 
     // Progman is the bottom-most desktop layer. Parenting there keeps the
     // wallpaper behind desktop icons. It also works while Explorer has not
     // exposed a SHELLDLL_DefView layer, which happens during shell restarts.
-    Ok((program_manager, true))
+    if window_covers_monitors(program_manager, monitors) {
+        return Ok((program_manager, true));
+    }
+
+    Err("Windows did not provide a wallpaper layer spanning all connected displays.".into())
+}
+
+fn window_covers_monitors(window: HWND, monitors: &[MonitorInfo]) -> bool {
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(window, &mut rect) }.is_err() {
+        return false;
+    }
+    monitors.iter().all(|monitor| {
+        monitor.x >= rect.left
+            && monitor.y >= rect.top
+            && monitor.x + monitor.width as i32 <= rect.right
+            && monitor.y + monitor.height as i32 <= rect.bottom
+    })
+}
+
+fn find_covering_workerw(monitors: &[MonitorInfo]) -> Option<HWND> {
+    let mut previous = None;
+    loop {
+        let window = unsafe { FindWindowExW(None, previous, w!("WorkerW"), PCWSTR::null()).ok()? };
+        if window_covers_monitors(window, monitors) {
+            return Some(window);
+        }
+        previous = Some(window);
+    }
 }
 
 fn request_workerw(program_manager: HWND, wparam: WPARAM, lparam: LPARAM) {

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, Monitor, Pause, Play, Square, Video } from "lucide-react";
 import { useConfig, useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
 import { useMonitors } from "../hooks/useSystem";
-import { commands, errorMessage, isTauri, on } from "../lib/tauri";
+import { commands, errorMessage, isTauri } from "../lib/tauri";
 import type { AppConfig } from "../types";
 import { Button } from "../components/ui/Button";
 import { Panel, SectionHeader } from "../components/ui/Panel";
@@ -19,16 +19,6 @@ export function WallpaperPage() {
   const [busy, setBusy] = useState(false);
   const wallpaper = config.wallpaper;
   const fileName = wallpaper.videoPath?.split(/[\\/]/).pop() ?? null;
-
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    void on<string>("wallpaper-error", (message) => {
-      toast("Wallpaper playback issue", message, "error");
-    }).then((stop) => {
-      unlisten = stop;
-    });
-    return () => unlisten?.();
-  }, [toast]);
 
   const applyVideo = async () => {
     if (!isTauri()) {

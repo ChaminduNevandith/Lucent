@@ -259,10 +259,10 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 | Native enable | BLOCKED BY DESIGN | `set_enabled` refuses native plugins |
 | Broad Windows shell effects (DWM, taskbar rendering, Start menu) | NOT IMPLEMENTED | Only allowlisted HKCU values are written |
 | Plugin rendering on desktop / Widget Library | IMPLEMENTED, NOT RE-TESTED | Code renders enabled `desktop-widget`/`system-monitor` plugins; the real-app pass predates it |
-| Skin packs (real registry write) | NOT TESTED | Manifests validate; install/enable not exercised in the running app |
+| Skin packs (real registry write) | PASS (Golden Gate) | Installed, enabled, settings re-applied and disable restored the baseline; Aurora Drift and Solar Flare validated only |
 | TypeScript typecheck | FAIL (unrelated) | Only the untracked, unimported `src/pages/FileBrowser.tsx` fails |
 | Explorer restart automation | NOT IMPLEMENTED | UI reports that a restart may be required; Lucent never kills Explorer |
-| Remote catalogue at GitHub | NOT PUBLISHED | Configured URL returns 404; bundled fallback works |
+| Remote catalogue at GitHub | PUBLISHED, BUT OLDER | Serves a 10-entry catalogue generated before this build; the downgrade guard keeps the bundled 13-entry catalogue active |
 | Production signing key | NOT TESTED | Development demo key only |
 | Installer packaging (NSIS/MSI) | NOT RERUN | No bundle produced in these runs |
 | Real-DLL architecture mismatch | PARTIAL | PE inspection unit-tested with synthetic bytes |
@@ -272,7 +272,7 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 ## 7. Known limitations
 
 1. Frontend plugin views are declarative data. They render in Marketplace previews and, for enabled `desktop-widget`/`system-monitor` plugins, in Lucent's desktop widget windows. They do not render inside the Windows taskbar or Start menu. Windows effects are separate and limited to the HKCU allowlist.
-2. The remote catalogue is not published; the app correctly falls back to the bundled catalogue but cannot receive updates from GitHub yet.
+2. The GitHub catalogue is reachable but currently older than the bundled copy; refreshes are refused until the repository publishes a newer catalogue, and the bundled one stays active.
 3. Native plugins are metadata-only; no code runs and enabling is refused.
 4. The demo signing key is development-only and gitignored; real distribution needs a new key and out-of-band fingerprint sharing.
 5. Settings form controls now carry explicit `aria-label`s (colour, hex, number, select, textarea, text). This was added after the real-app pass; it improves automation and screen-reader use.
@@ -285,7 +285,7 @@ The real Marketplace now states that Windows effects are limited to allowlisted 
 
 Allowlisted HKCU effects are now implemented, and enabled widget plugins render on the desktop. Remaining directions:
 
-1. **Re-run the real-app pass for desktop widgets and the three skin packs** (low effort): confirm the Widget Library path, theme registry writes and the expected Window Glass conflict.
+1. **Publish the current 13-entry catalogue to GitHub** (low effort): the app already guards against the older published copy, but refreshing should pick up the skin packs once the repository is updated.
 2. **Broaden the effects allowlist carefully** (moderate): add specific keys with explicit permitted values, revert paths and tests. Do not turn it into arbitrary registry editing.
 3. **Build a native runtime** (high, security-sensitive): DLL loading/injection with explicit targets and strong consent. This is intentionally absent today and should not be claimed until implemented and audited.
 
@@ -294,10 +294,11 @@ Until a native runtime exists, broad shell customisation should not be claimed. 
 ## 9. Overall assessment
 
 - **Plugin platform (lifecycle, validation, signatures, Marketplace, settings, snapshots, rollback, native metadata): WORKING in the real Windows app.**
-- **Allowlisted HKCU Windows effects: WORKING and reversible.** Taskbar Compact changed real registry values, settings re-applied them, disable/uninstall restored the originals, and conflicts were refused. The three skin packs use the same engine and pass manifest validation, but their real registry writes were not re-run.
+- **Allowlisted HKCU Windows effects: WORKING and reversible.** Taskbar Compact changed real registry values, settings re-applied them, disable/uninstall restored the originals, and conflicts were refused. The Golden Gate skin pack was also exercised end to end; Aurora Drift and Solar Flare use the same engine and pass manifest validation.
 - **Desktop plugin rendering: IMPLEMENTED for enabled `desktop-widget`/`system-monitor` plugins; not re-tested in this run.**
 - **Broad shell customisation: NOT IMPLEMENTED.**
 - **Native plugin execution: NOT IMPLEMENTED.** Metadata and preflight only; disabled and unenableable.
-- **Catalogue refresh: correctly degrades to bundled data because the remote catalogue returns 404.**
+- **Catalogue refresh: refuses an older published catalogue and keeps the bundled snapshot.** Network failures still fall back to bundled data.
+- **Error reporting: copyable.** Error toasts and inline error panels copy the full message through the Tauri clipboard plugin, verified in the running app.
 
 The original symptom "installed packages didn't do any changes" is now addressed for the seven bundled effect packages, within a deliberately narrow and reversible HKCU scope. The skin packs change theme, taskbar and motion preferences; they do not replace the macOS shell.
