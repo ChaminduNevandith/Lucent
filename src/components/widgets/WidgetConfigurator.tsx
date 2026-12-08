@@ -728,6 +728,12 @@ function LauncherSettings({ instance, macDock = false }: { instance: WidgetInsta
 
   return (
     <div className="space-y-4">
+      <Field label="Icon size" hint={`${s.num("iconSize", macDock ? 58 : 54)}px`}>
+        <Slider label={`${macDock ? "Mac Dock" : "Dock"} icon size`} min={32} max={72} step={2}
+          value={s.num("iconSize", macDock ? 58 : 54)}
+          onChange={(v) => update((draft) => { const widget = draft.widgets.find((item) => item.id === instance.id); if (widget) widget.settings.iconSize = v; })}
+          format={(v) => `${v}px`} />
+      </Field>
       {macDock ? <Field label="Apps shown in dock" hint={`${s.num("maxApps", 8)} apps`}>
         <Slider label="Maximum Mac Dock apps" min={3} max={16} step={1} value={s.num("maxApps", 8)} onChange={(v) => update((draft) => { const widget = draft.widgets.find((item) => item.id === instance.id); if (widget) widget.settings.maxApps = v; })} format={(v) => `${v}`} />
       </Field> : <div className="grid grid-cols-2 gap-3">

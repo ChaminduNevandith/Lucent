@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 use windows::core::{w, BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongW, GetWindowRect, IsWindowVisible,
+    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongW, GetWindowRect,
     SendMessageTimeoutW, SetParent, SetWindowLongW, SetWindowPos, GWL_STYLE, HWND_BOTTOM,
     SMTO_NORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     WS_CHILD, WS_POPUP,
@@ -81,8 +81,8 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
     if monitors.is_empty() {
         return Err("Windows did not report any displays.".into());
     }
-    let (host, use_progman_fallback) = find_wallpaper_host(&monitors)?;
-    crate::diag::log(app, &format!("wallpaper host selected: hwnd={:?}, progman_fallback={use_progman_fallback}", host.0));
+    let host = find_wallpaper_host(&monitors)?;
+    crate::diag::log(app, &format!("wallpaper host selected: hwnd={:?}", host.0));
     let mut active_labels = HashSet::new();
 
     for monitor in &monitors {
@@ -93,7 +93,7 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
         } else {
             create_wallpaper_window(app, &label, monitor)?
         };
-        attach_to_desktop(&window, host, monitor, use_progman_fallback)?;
+        attach_to_desktop(&window, host, monitor)?;
         crate::diag::log(app, &format!("wallpaper attached: display={}, window={:?}", monitor.index, window.hwnd().ok().map(|handle| handle.0)));
     }
 
@@ -163,7 +163,9 @@ fn wallpaper_windows_healthy(app: &AppHandle) -> bool {
         let Ok(parent) = (unsafe { GetParent(hwnd) }) else {
             return false;
         };
-        window_covers_monitors(parent, &monitors)
+        find_wallpaper_host(&monitors)
+            .map(|host| parent == host)
+            .unwrap_or(false)
     })
 }
 
@@ -210,7 +212,6 @@ fn attach_to_desktop(
     window: &WebviewWindow,
     host: HWND,
     monitor: &MonitorInfo,
-    use_progman_fallback: bool,
 ) -> Result<(), String> {
     let hwnd = HWND(
         window
@@ -257,7 +258,7 @@ fn attach_to_desktop(
         unsafe {
             SetWindowPos(
                 hwnd,
-                use_progman_fallback.then_some(HWND_BOTTOM),
+                Some(HWND_BOTTOM),
                 0,
                 0,
                 0,
@@ -285,7 +286,7 @@ fn attach_to_desktop(
     unsafe {
         SetWindowPos(
             hwnd,
-            use_progman_fallback.then_some(HWND_BOTTOM),
+            Some(HWND_BOTTOM),
             monitor.x - host_rect.left - edge_bleed,
             monitor.y - host_rect.top - edge_bleed,
             monitor.width as i32 + edge_bleed * 2,
@@ -297,62 +298,33 @@ fn attach_to_desktop(
     Ok(())
 }
 
-fn find_wallpaper_host(monitors: &[MonitorInfo]) -> Result<(HWND, bool), String> {
+fn find_wallpaper_host(monitors: &[MonitorInfo]) -> Result<HWND, String> {
     let program_manager = unsafe {
         FindWindowW(w!("Progman"), PCWSTR::null())
             .map_err(|error| format!("Could not locate the Windows desktop: {error}"))?
     };
-    if let Some(host) =
-        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
-    {
-        return Ok((host, false));
-    }
-
-    if let Some(host) = find_covering_workerw(monitors) {
-        return Ok((host, false));
-    }
-
-    // Some Explorer builds keep the icon view on Progman and never expose a
-    // separate WorkerW. A child at the bottom of the icon view is painted
-    // beneath its ListView instead of beneath Progman's wallpaper surface.
-    if let Ok(icon_view) = unsafe {
-        FindWindowExW(Some(program_manager), None, w!("SHELLDLL_DefView"), PCWSTR::null())
-    } {
-        if window_covers_monitors(icon_view, monitors) {
-            return Ok((icon_view, true));
-        }
-    }
-
-    // Recovery calls this every three seconds. Asking Explorer to spawn a
-    // WorkerW on every pass can put a new desktop layer over our video.
-    request_workerw(program_manager, WPARAM(0), LPARAM(0));
-    if let Some(host) =
-        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
-    {
-        return Ok((host, false));
-    }
-    if let Some(host) = find_covering_workerw(monitors) {
-        return Ok((host, false));
+    // Reuse Explorer's existing layer during recovery to avoid changing its z-order.
+    if let Some(host) = find_workerw_host(program_manager, monitors) {
+        return Ok(host);
     }
 
     request_workerw(program_manager, WPARAM(0xD), LPARAM(1));
-    request_workerw(program_manager, WPARAM(0xD), LPARAM(0));
     thread::sleep(Duration::from_millis(150));
-    if let Some(host) =
-        find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
-    {
-        return Ok((host, false));
-    }
-    if let Some(host) = find_covering_workerw(monitors) {
-        return Ok((host, false));
-    }
+    find_workerw_host(program_manager, monitors)
+        .ok_or_else(|| "Windows did not provide a WorkerW layer behind desktop icons.".into())
+}
 
-    // Last resort while Explorer is starting and the icon view is unavailable.
-    if window_covers_monitors(program_manager, monitors) {
-        return Ok((program_manager, true));
+fn find_workerw_host(program_manager: HWND, monitors: &[MonitorInfo]) -> Option<HWND> {
+    // Windows 11 24H2 and later place WorkerW under Progman.
+    if let Ok(host) = unsafe {
+        FindWindowExW(Some(program_manager), None, w!("WorkerW"), PCWSTR::null())
+    } {
+        if window_covers_monitors(host, monitors) {
+            return Some(host);
+        }
     }
-
-    Err("Windows did not provide a wallpaper layer spanning all connected displays.".into())
+    // Earlier Explorer versions place it after the window with the icon view.
+    find_existing_workerw().filter(|host| window_covers_monitors(*host, monitors))
 }
 
 fn window_covers_monitors(window: HWND, monitors: &[MonitorInfo]) -> bool {
@@ -366,20 +338,6 @@ fn window_covers_monitors(window: HWND, monitors: &[MonitorInfo]) -> bool {
             && monitor.x + monitor.width as i32 <= rect.right
             && monitor.y + monitor.height as i32 <= rect.bottom
     })
-}
-
-fn find_covering_workerw(monitors: &[MonitorInfo]) -> Option<HWND> {
-    let mut previous = None;
-    loop {
-        let window = unsafe { FindWindowExW(None, previous, w!("WorkerW"), PCWSTR::null()).ok()? };
-        if unsafe { IsWindowVisible(window).as_bool() }
-            && window_covers_monitors(window, monitors)
-            && unsafe { FindWindowExW(Some(window), None, w!("SHELLDLL_DefView"), PCWSTR::null()).is_err() }
-        {
-            return Some(window);
-        }
-        previous = Some(window);
-    }
 }
 
 fn request_workerw(program_manager: HWND, wparam: WPARAM, lparam: LPARAM) {

@@ -15,7 +15,7 @@ export const widgetCatalog: WidgetDefinition[] = [
     minWidth: 320,
     minHeight: 82,
     category: "utility",
-    defaultSettings: { shortcutIds: [], maxApps: 8, surfaceStyle: "glass" },
+    defaultSettings: { shortcutIds: [], maxApps: 8, iconSize: 58, surfaceStyle: "glass" },
   },
   {
     kind: "weekday",
@@ -118,7 +118,7 @@ export const widgetCatalog: WidgetDefinition[] = [
     minWidth: 300,
     minHeight: 140,
     category: "utility",
-    defaultSettings: { shortcutIds: [], columns: 5, showSearch: true, group: "All" },
+    defaultSettings: { shortcutIds: [], columns: 5, iconSize: 54, showSearch: true, group: "All" },
   },
   {
     kind: "quick",

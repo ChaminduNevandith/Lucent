@@ -21,6 +21,7 @@ export function LauncherWidget({
   const s = instance.settings;
   const showSearch = s.showSearch !== false;
   const columns = Math.min(8, Math.max(3, Number(s.columns) || 5));
+  const iconSize = Math.min(72, Math.max(32, Number(s.iconSize) || 54));
   const pinnedIds = (s.shortcutIds as string[] | undefined) ?? [];
   const group = (s.group as string) || "All";
   const [query, setQuery] = useState("");
@@ -179,7 +180,7 @@ export function LauncherWidget({
               className="group flex min-w-0 flex-col items-center gap-1.5"
               title={`${shortcut.name}${shortcut.group !== "All" ? ` · ${shortcut.group}` : ""}`}
             >
-              <span className="flex aspect-square w-full max-w-[54px] items-center justify-center rounded-[15px] border border-white/[0.12] bg-white/[0.055] text-[17px] font-medium text-white/75 shadow-sm transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-white/25 group-hover:bg-white/[0.11] group-hover:shadow-lg group-hover:text-white">
+              <span className="flex aspect-square w-full items-center justify-center rounded-[15px] border border-white/[0.12] bg-white/[0.055] text-[17px] font-medium text-white/75 shadow-sm transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-white/25 group-hover:bg-white/[0.11] group-hover:shadow-lg group-hover:text-white" style={{ maxWidth: iconSize }}>
                 {logoFor(shortcut) ? (
                   <img src={logoFor(shortcut) ?? ""} alt="" className="h-[82%] w-[82%] object-contain" />
                 ) : shortcut.icon ? (

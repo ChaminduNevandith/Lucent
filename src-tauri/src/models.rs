@@ -118,7 +118,7 @@ impl WidgetKind {
                 "dateStyle": "long"
             }),
             WidgetKind::Weekday => json!({ "dayFont": "geometric", "fontSize": 10, "letterSpacing": 0.18, "textColor": "#ffffff", "showFullDate": false, "surfaceStyle": "transparent", "backgroundColor": "#1a1d24" }),
-            WidgetKind::Macdock => json!({ "shortcutIds": [], "maxApps": 8, "surfaceStyle": "glass" }),
+            WidgetKind::Macdock => json!({ "shortcutIds": [], "maxApps": 8, "iconSize": 58, "surfaceStyle": "glass" }),
             WidgetKind::System => json!({
                 "showCpu": true,
                 "showRam": true,
@@ -138,6 +138,7 @@ impl WidgetKind {
             WidgetKind::Launcher => json!({
                 "shortcutIds": [],
                 "columns": 5,
+                "iconSize": 54,
                 "showSearch": true,
                 "group": "All"
             }),
