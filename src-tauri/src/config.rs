@@ -29,6 +29,7 @@ pub fn log_path(app: &AppHandle) -> PathBuf {
 
 pub fn load(app: &AppHandle) -> AppConfig {
     let path = config_path(app);
+    let mut needs_save = false;
     let config = match fs::read_to_string(&path) {
         Ok(raw) => match serde_json::from_str::<AppConfig>(&raw) {
             Ok(mut config) => {
@@ -36,6 +37,7 @@ pub fn load(app: &AppHandle) -> AppConfig {
                 config
             }
             Err(error) => {
+                needs_save = true;
                 crate::diag::log(
                     app,
                     &format!("config parse failed: {error}; restoring defaults"),
@@ -47,13 +49,16 @@ pub fn load(app: &AppHandle) -> AppConfig {
             }
         },
         Err(_) => {
+            needs_save = true;
             let mut config = AppConfig::new_default();
             sanitize(&mut config);
             config
         }
     };
-    if let Err(error) = save(app, &config) {
-        crate::diag::log(app, &format!("config write failed: {error}"));
+    if needs_save {
+        if let Err(error) = save(app, &config) {
+            crate::diag::log(app, &format!("config write failed: {error}"));
+        }
     }
     config
 }

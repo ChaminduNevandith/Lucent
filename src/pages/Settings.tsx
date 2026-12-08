@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import {
-  AlarmClock,
   BatteryCharging,
   CircleHelp,
   Cpu,
@@ -224,18 +223,6 @@ export function SettingsPage() {
                     disabled={busy}
                     onChange={(v) => void toggleAutostart(v)}
                     label="Start with Windows"
-                  />
-                }
-              />
-              <SettingRow
-                icon={<AlarmClock size={14} />}
-                title="Start minimized"
-                description="Launch into the tray without opening the control center."
-                control={
-                  <Toggle
-                    checked={config.settings.startMinimized}
-                    onChange={(v) => update((draft) => { draft.settings.startMinimized = v; })}
-                    label="Start minimized"
                   />
                 }
               />

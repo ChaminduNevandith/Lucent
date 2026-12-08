@@ -213,6 +213,8 @@ fn sync_widget_windows(
     force_geometry: bool,
 ) -> Result<(), String> {
     let config = app.state::<AppState>().config.lock().unwrap().clone();
+    // Use one display snapshot for all widgets in this pass.
+    let mut monitors = None;
     let mut failures = Vec::new();
     let widget_labels: HashSet<_> = config
         .widgets
@@ -234,7 +236,7 @@ fn sync_widget_windows(
         if let Some(window) = app.get_webview_window(&label) {
             if widget.enabled {
                 if force_geometry || widget_geometry_changed(widget, previous) {
-                    let monitors = get_monitors();
+                    let monitors = monitors.get_or_insert_with(get_monitors);
                     let monitor = monitors.get(widget.monitor).or_else(|| monitors.first());
                     let (origin_x, origin_y) = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
                     let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
@@ -262,7 +264,7 @@ fn sync_widget_windows(
         if !widget.enabled {
             continue;
         }
-        let monitors = get_monitors();
+        let monitors = monitors.get_or_insert_with(get_monitors);
         let monitor = monitors.get(widget.monitor).or_else(|| monitors.first());
         let (origin_x, origin_y) = monitor.map(|m| (m.x, m.y)).unwrap_or((0, 0));
         let url = format!("index.html?window=widget&id={}", widget.id);
@@ -456,10 +458,15 @@ fn write_startup_entry(enabled: bool) -> Result<(), String> {
     if enabled {
         let exe =
             std::env::current_exe().map_err(|e| format!("Could not resolve executable: {e}"))?;
-        key.set_value("Lucent", &format!("\"{}\" --background", exe.to_string_lossy()))
-            .map_err(|e| format!("Could not set startup entry: {e}"))?;
+        let command = format!("\"{}\" --background", exe.to_string_lossy());
+        if key.get_value::<String, _>("Lucent").ok().as_deref() != Some(command.as_str()) {
+            key.set_value("Lucent", &command)
+                .map_err(|e| format!("Could not set startup entry: {e}"))?;
+        }
     } else {
-        let _ = key.delete_value("Lucent");
+        if key.get_value::<String, _>("Lucent").is_ok() {
+            let _ = key.delete_value("Lucent");
+        }
     }
     Ok(())
 }
@@ -1824,7 +1831,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|argument| argument == "--background") {
+                return;
+            }
             if let Err(error) = main_window(app, true) {
                 crate::diag::log(app, &format!("could not reopen main window from second launch: {error}"));
             }
@@ -1879,8 +1889,6 @@ pub fn run() {
                     .iter()
                     .any(|w| w.enabled && w.kind == WidgetKind::Media),
             );
-            media.start();
-            metrics.start();
             app.manage(AppState {
                 config: Mutex::new(config),
                 metrics,
@@ -1889,11 +1897,9 @@ pub fn run() {
                 weather: Mutex::new(WeatherCache::default()),
                 plugins,
             });
-            let show_main = !std::env::args().any(|argument| argument == "--background")
-                || !app.state::<AppState>().config.lock().unwrap().settings.start_minimized;
-            if let Err(error) = main_window(app.handle(), show_main) {
-                crate::diag::log(app.handle(), &format!("main window startup failed: {error}"));
-            }
+            // Windows login starts the desktop surfaces directly. Create the
+            // control center WebView only when the user explicitly opens it.
+            let background_start = std::env::args().any(|argument| argument == "--background");
             if let Err(error) = sync_widget_windows(app.handle(), None, false) {
                 crate::diag::log(app.handle(), &format!("widget startup failed: {error}"));
             }
@@ -1907,7 +1913,15 @@ pub fn run() {
                 crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
             }
             wallpaper::start_recovery(app.handle().clone()).map_err(std::io::Error::other)?;
+            let state = app.state::<AppState>();
+            state.media.start();
+            state.metrics.start();
             let _ = build_tray(app.handle());
+            if !background_start {
+                if let Err(error) = main_window(app.handle(), true) {
+                    crate::diag::log(app.handle(), &format!("main window startup failed: {error}"));
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
