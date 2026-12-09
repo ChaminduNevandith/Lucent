@@ -529,7 +529,9 @@ clipboard, which makes support reports practical without screenshots.
 - Error toasts stay visible for 9 seconds instead of 4.2 seconds so the action
   is reachable.
 - The same button is used for marketplace store/catalogue errors, plugin
-  verification errors, plugin widget runtime errors and the Settings app-info
+  verification 
+  
+  errors, plugin widget runtime errors and the Settings app-info
   error.
 
 ## Relevant source files
