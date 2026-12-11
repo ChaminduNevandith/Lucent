@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Droplets, Layers, Moon, Palette, Plus, Save, Sun, Trash2, Type, Wand2 } from "lucide-react";
-import type { ThemeMode, WidgetStyle } from "../types";
+import type { GlassTreatment, ThemeConfig, ThemeMode, WidgetStyle } from "../types";
+import { applyThemeVars } from "../hooks/useTheme";
 import { useConfig, useConfigStore } from "../stores/config";
 import { useUiStore } from "../stores/ui";
 import { themePresets, fontOptions, widgetDefinition } from "../lib/widgets";
@@ -30,6 +31,8 @@ export function AppearancePage() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [themeName, setThemeName] = useState("");
   const [customAccent, setCustomAccent] = useState(config.theme.accent);
+  const [previewBase, setPreviewBase] = useState<ThemeConfig | null>(null);
+  const [previousTheme, setPreviousTheme] = useState<ThemeConfig | null>(null);
   const theme = config.theme;
 
   const clock = config.widgets.find((w) => w.kind === "clock") ?? config.widgets[0];
@@ -72,8 +75,58 @@ export function AppearancePage() {
   const apply = (key: string) => {
     const preset = findPreset(config, key);
     if (!preset) return;
+    setPreviousTheme(theme);
+    setPreviewBase(null);
     update((draft) => applyPreset(draft, preset));
     toast(`${preset.name} applied`, "Theme variables pushed to every window.", "success");
+  };
+
+  const previewPreset = (key: string) => {
+    const preset = findPreset(config, key);
+    if (!preset) return;
+    if (!previewBase) setPreviewBase(theme);
+    const previewed: ThemeConfig = {
+      ...theme,
+      mode: preset.mode,
+      accent: preset.accent,
+      opacity: preset.opacity,
+      blur: preset.blur,
+      widgetStyle: preset.widgetStyle,
+      glassTreatment: preset.glassTreatment ?? theme.glassTreatment ?? "tinted",
+      fontFamily: preset.fontFamily ?? theme.fontFamily,
+      preset: preset.key,
+    };
+    applyThemeVars(
+      previewed,
+      config.settings.animations,
+      config.settings.performanceMode,
+      config.settings.motionPreset,
+      config.settings.motionSpeed,
+    );
+    toast(`Previewing ${preset.name}`, "Click Apply to keep or Cancel to restore.");
+  };
+
+  const cancelPreview = () => {
+    if (!previewBase) return;
+    applyThemeVars(
+      previewBase,
+      config.settings.animations,
+      config.settings.performanceMode,
+      config.settings.motionPreset,
+      config.settings.motionSpeed,
+    );
+    setPreviewBase(null);
+    toast("Preview cancelled", "Previous appearance restored.");
+  };
+
+  const restorePrevious = () => {
+    if (!previousTheme) return;
+    const prev = previousTheme;
+    setPreviousTheme(null);
+    update((draft) => {
+      draft.theme = prev;
+    });
+    toast("Previous theme restored", "Your earlier theme is active again.", "success");
   };
 
   const saveTheme = () => {
@@ -113,11 +166,33 @@ export function AppearancePage() {
         <SectionHeader
           eyebrow="Design system"
           title="Material, color and typography"
-          description="One theme drives the dashboard and every desktop widget. Changes propagate live through a single config event."
+          description="Applies to Lucent’s Control Center, dock, widgets, and wallpaper controls; the Windows taskbar, Start menu, File Explorer, and third-party apps remain unchanged."
         />
-        <Button variant="primary" size="md" onClick={openSaveTheme}>
-          <Save size={14} /> Save as theme
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {previewBase && (
+            <>
+              <Button variant="primary" size="md" onClick={() => apply("liquid-glass")}>
+                <Check size={14} /> Apply Liquid Glass
+              </Button>
+              <Button variant="ghost" size="md" onClick={cancelPreview}>
+                Cancel preview
+              </Button>
+            </>
+          )}
+          {!previewBase && previousTheme && (
+            <Button variant="ghost" size="md" onClick={restorePrevious}>
+              Restore previous theme
+            </Button>
+          )}
+          {!previewBase && theme.preset !== "liquid-glass" && (
+            <Button variant="ghost" size="md" onClick={() => previewPreset("liquid-glass")}>
+              <Droplets size={14} /> Preview Liquid Glass
+            </Button>
+          )}
+          <Button variant="primary" size="md" onClick={openSaveTheme}>
+            <Save size={14} /> Save as theme
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-12 gap-4">
@@ -188,6 +263,30 @@ export function AppearancePage() {
                 <span className="text-[10px]">Save current</span>
               </button>
             </div>
+            {(theme.preset === "liquid-glass" || theme.widgetStyle === "glass") && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-white/[0.02] px-3.5 py-2.5">
+                <div>
+                  <div className="text-xs font-medium text-primary">Glass treatment</div>
+                  <div className="text-[11px] text-muted">Choose Clear, Tinted, or Solid fallback.</div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(["clear", "tinted", "solid"] as GlassTreatment[]).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTheme({ glassTreatment: t })}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1 text-xs capitalize transition-colors",
+                        (theme.glassTreatment ?? "tinted") === t
+                          ? "bg-accent/20 text-accent ring-1 ring-accent/40"
+                          : "bg-white/[0.04] text-muted hover:text-primary",
+                      )}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </Panel>
 
           <Panel className="p-5">

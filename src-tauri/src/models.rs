@@ -32,6 +32,15 @@ pub enum WidgetStyle {
     Outline,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GlassTreatment {
+    Clear,
+    #[default]
+    Tinted,
+    Solid,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WidgetKind {
@@ -166,6 +175,8 @@ pub struct ThemeConfig {
     pub font_family: String,
     pub font_scale: f64,
     pub widget_style: WidgetStyle,
+    #[serde(default)]
+    pub glass_treatment: GlassTreatment,
     pub preset: String,
 }
 
@@ -181,6 +192,7 @@ impl Default for ThemeConfig {
             font_family: "Segoe UI Variable".into(),
             font_scale: 1.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: GlassTreatment::Tinted,
             preset: "lumen".into(),
         }
     }
@@ -285,6 +297,8 @@ pub struct ThemePreset {
     pub opacity: f64,
     pub blur: f64,
     pub widget_style: WidgetStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass_treatment: Option<GlassTreatment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
 }

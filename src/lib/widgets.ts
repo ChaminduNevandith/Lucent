@@ -158,6 +158,18 @@ export const widgetDefinition = (kind: WidgetKind): WidgetDefinition =>
 
 export const themePresets: ThemePreset[] = [
   {
+    key: "liquid-glass",
+    name: "Liquid Glass",
+    tagline: "Refractive, luminous glass",
+    accent: "#64D2FF",
+    mode: "dark",
+    opacity: 0.44,
+    blur: 24,
+    widgetStyle: "glass",
+    glassTreatment: "tinted",
+    fontFamily: "Segoe UI Variable",
+  },
+  {
     key: "aqua",
     name: "Aqua",
     tagline: "macOS-inspired glass and dock",
@@ -293,6 +305,7 @@ export const fallbackConfig: AppConfig = {
     fontFamily: "Segoe UI Variable",
     fontScale: 1,
     widgetStyle: "glass",
+    glassTreatment: "tinted",
     preset: "lumen",
   },
   settings: {

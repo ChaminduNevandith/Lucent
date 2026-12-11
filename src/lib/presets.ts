@@ -18,6 +18,7 @@ export function applyPreset(draft: AppConfig, preset: ThemePreset) {
     opacity: preset.opacity,
     blur: preset.blur,
     widgetStyle: preset.widgetStyle,
+    glassTreatment: preset.glassTreatment ?? (preset.key === "liquid-glass" ? "tinted" : draft.theme.glassTreatment ?? "tinted"),
     fontFamily: preset.fontFamily ?? draft.theme.fontFamily,
     preset: preset.key,
   };

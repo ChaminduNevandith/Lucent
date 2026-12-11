@@ -6,6 +6,7 @@
 export type ThemeMode = "dark" | "light";
 export type PerformanceMode = "performance" | "balanced" | "visual" | "work" | "gaming";
 export type WidgetStyle = "glass" | "solid" | "outline";
+export type GlassTreatment = "clear" | "tinted" | "solid";
 export type MotionPreset = "off" | "subtle" | "smooth" | "snappy";
 export type TaskbarAlignment = "left" | "center";
 export type TaskbarSearchMode = "hidden" | "icon" | "box";
@@ -56,6 +57,8 @@ export interface ThemeConfig {
   /** Root font scale, 0.85 – 1.2 */
   fontScale: number;
   widgetStyle: WidgetStyle;
+  /** Glass material treatment for Liquid Glass and glass surfaces */
+  glassTreatment?: GlassTreatment;
   /** Last applied curated preset key */
   preset: string;
 }
@@ -286,6 +289,7 @@ export interface ThemePreset {
   opacity: number;
   blur: number;
   widgetStyle: WidgetStyle;
+  glassTreatment?: GlassTreatment;
   fontFamily?: string;
 }
 
