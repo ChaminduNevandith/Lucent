@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -60,7 +60,7 @@ pub struct AppState {
     media: Arc<MediaService>,
     apps: AppsService,
     weather: Mutex<WeatherCache>,
-    plugins: Arc<PluginService>,
+    plugins: Arc<LazyLock<PluginService, Box<dyn FnOnce() -> PluginService + Send + Sync>>>,
 }
 
 fn main_window(app: &AppHandle, show: bool) -> Result<(), String> {
@@ -1841,7 +1841,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            let startup = Instant::now();
             diag::init(app.handle());
+            crate::diag::log(app.handle(), "startup: process setup began");
             let mut config = config::load(app.handle());
             if let Err(error) =
                 wallpaper::authorize_saved_videos(app.handle(), &config.wallpaper.saved_videos)
@@ -1880,7 +1882,12 @@ pub fn run() {
                     );
                 }
             }
-            let plugins = Arc::new(PluginService::new(app.handle()));
+            // Plugin registry reconciliation reads and writes several files. It
+            // only needs to run when a plugin command or widget first uses it.
+            let plugin_app = app.handle().clone();
+            let plugin_init: Box<dyn FnOnce() -> PluginService + Send + Sync> =
+                Box::new(move || PluginService::new(&plugin_app));
+            let plugins = Arc::new(LazyLock::new(plugin_init));
             let metrics = MetricsService::new(app.handle().clone(), monitor::interval_for(&config));
             let media = MediaService::new(app.handle().clone());
             media.set_enabled(
@@ -1900,17 +1907,19 @@ pub fn run() {
             // Windows login starts the desktop surfaces directly. Create the
             // control center WebView only when the user explicitly opens it.
             let background_start = std::env::args().any(|argument| argument == "--background");
+            if let Err(error) = wallpaper::sync(app.handle()) {
+                crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
+            }
+            crate::diag::log(app.handle(), &format!("startup: wallpaper ready after {} ms", startup.elapsed().as_millis()));
             if let Err(error) = sync_widget_windows(app.handle(), None, false) {
                 crate::diag::log(app.handle(), &format!("widget startup failed: {error}"));
             }
+            crate::diag::log(app.handle(), &format!("startup: widgets ready after {} ms", startup.elapsed().as_millis()));
             if let Err(error) = sync_dock_window(app.handle()) {
                 crate::diag::log(
                     app.handle(),
                     &format!("desktop dock startup failed: {error}"),
                 );
-            }
-            if let Err(error) = wallpaper::sync(app.handle()) {
-                crate::diag::log(app.handle(), &format!("wallpaper startup failed: {error}"));
             }
             wallpaper::start_recovery(app.handle().clone()).map_err(std::io::Error::other)?;
             let state = app.state::<AppState>();
@@ -1922,6 +1931,7 @@ pub fn run() {
                     crate::diag::log(app.handle(), &format!("main window startup failed: {error}"));
                 }
             }
+            crate::diag::log(app.handle(), &format!("startup: setup complete after {} ms", startup.elapsed().as_millis()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

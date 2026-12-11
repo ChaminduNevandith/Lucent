@@ -1,10 +1,11 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import { WidgetHost } from "./WidgetHost";
-import { WallpaperHost } from "./WallpaperHost";
-import { DockHost } from "./DockHost";
 import "./styles.css";
+
+const App = lazy(() => import("./App"));
+const WidgetHost = lazy(() => import("./WidgetHost").then((module) => ({ default: module.WidgetHost })));
+const WallpaperHost = lazy(() => import("./WallpaperHost").then((module) => ({ default: module.WallpaperHost })));
+const DockHost = lazy(() => import("./DockHost").then((module) => ({ default: module.DockHost })));
 
 const params = new URLSearchParams(window.location.search);
 const isWidget = params.get("window") === "widget";
@@ -27,6 +28,7 @@ if (isDock) {
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
+    <Suspense fallback={null}>
     {isWallpaper ? (
       <WallpaperHost />
     ) : isDock ? (
@@ -40,5 +42,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     ) : (
       <App />
     )}
+    </Suspense>
   </React.StrictMode>,
 );

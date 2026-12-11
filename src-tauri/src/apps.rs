@@ -4,6 +4,7 @@ use std::collections::{hash_map::DefaultHasher, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::os::windows::process::CommandExt;
 use std::sync::Mutex;
 
 use base64::Engine;
@@ -35,13 +36,14 @@ impl AppsService {
     }
 
     pub fn list(&self, refresh: bool) -> Vec<AppEntry> {
+        let mut cache = self.cache.lock().unwrap();
         if !refresh {
-            if let Some(cached) = self.cache.lock().unwrap().as_ref() {
+            if let Some(cached) = cache.as_ref() {
                 return cached.clone();
             }
         }
         let apps = scan_installed_apps();
-        *self.cache.lock().unwrap() = Some(apps.clone());
+        *cache = Some(apps.clone());
         apps
     }
 }
@@ -52,6 +54,7 @@ fn scan_installed_apps() -> Vec<AppEntry> {
     let script = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); @(Get-StartApps | Select-Object Name,AppID) | ConvertTo-Json -Compress";
     let output = Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .output();
     let mut entries = Vec::new();
     if let Ok(output) = output {
