@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::models::{
-    make_widget, AppConfig, ThemeConfig, ThemeMode, ThemePreset, WidgetInstance, WidgetKind, WidgetStyle,
+    make_widget, AppConfig, GlassTreatment, ThemeConfig, ThemeMode, ThemePreset, WidgetInstance,
+    WidgetKind, WidgetStyle,
 };
 
 pub fn config_dir(app: &AppHandle) -> PathBuf {
@@ -269,6 +270,40 @@ mod tests {
             Some("C:\\Wallpapers\\Day.mp4")
         );
     }
+
+    #[test]
+    fn legacy_theme_config_defaults_glass_treatment() {
+        let legacy_json = r##"{
+            "mode": "dark",
+            "accent": "#B6F09C",
+            "opacity": 0.62,
+            "blur": 18.0,
+            "borderOpacity": 0.14,
+            "radius": 22.0,
+            "fontFamily": "Segoe UI Variable",
+            "fontScale": 1.0,
+            "widgetStyle": "glass",
+            "preset": "lumen"
+        }"##;
+        let theme: ThemeConfig = serde_json::from_str(legacy_json).expect("legacy theme should parse");
+        assert_eq!(theme.glass_treatment, GlassTreatment::Tinted);
+        assert_eq!(theme.preset, "lumen");
+    }
+
+    #[test]
+    fn liquid_glass_preset_round_trips() {
+        let mut config = AppConfig::new_default();
+        let lg = preset("liquid-glass").expect("liquid-glass preset should exist");
+        apply_theme_preset(&mut config, &lg);
+        assert_eq!(config.theme.preset, "liquid-glass");
+        assert_eq!(config.theme.glass_treatment, GlassTreatment::Tinted);
+        assert_eq!(config.theme.widget_style, WidgetStyle::Glass);
+
+        let serialized = serde_json::to_string(&config).expect("serialize");
+        let deserialized: AppConfig = serde_json::from_str(&serialized).expect("deserialize");
+        assert_eq!(deserialized.theme.preset, "liquid-glass");
+        assert_eq!(deserialized.theme.glass_treatment, GlassTreatment::Tinted);
+    }
 }
 
 fn sanitize_widget(widget: &mut WidgetInstance) {
@@ -334,6 +369,18 @@ pub fn slug(value: &str) -> String {
 
 pub fn preset(key: &str) -> Option<ThemePreset> {
     let preset = match key {
+        "liquid-glass" => ThemePreset {
+            key: "liquid-glass".into(),
+            name: "Liquid Glass".into(),
+            tagline: "Refractive, luminous glass".into(),
+            accent: "#64D2FF".into(),
+            mode: ThemeMode::Dark,
+            opacity: 0.44,
+            blur: 24.0,
+            widget_style: WidgetStyle::Glass,
+            glass_treatment: Some(GlassTreatment::Tinted),
+            font_family: Some("Segoe UI Variable".into()),
+        },
         "aqua" => ThemePreset {
             key: "aqua".into(),
             name: "Aqua".into(),
@@ -343,6 +390,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.72,
             blur: 26.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "lumen" => ThemePreset {
@@ -354,6 +402,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.62,
             blur: 18.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "ion" => ThemePreset {
@@ -365,6 +414,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.56,
             blur: 22.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "ember" => ThemePreset {
@@ -376,6 +426,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.58,
             blur: 14.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "orchid" => ThemePreset {
@@ -387,6 +438,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.60,
             blur: 20.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "paper" => ThemePreset {
@@ -398,6 +450,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.82,
             blur: 10.0,
             widget_style: WidgetStyle::Solid,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         "frost" => ThemePreset {
@@ -409,6 +462,7 @@ pub fn preset(key: &str) -> Option<ThemePreset> {
             opacity: 0.68,
             blur: 24.0,
             widget_style: WidgetStyle::Glass,
+            glass_treatment: None,
             font_family: Some("Segoe UI Variable".into()),
         },
         _ => return None,
@@ -422,6 +476,11 @@ pub fn apply_theme_preset(config: &mut AppConfig, preset: &ThemePreset) {
     config.theme.opacity = preset.opacity;
     config.theme.blur = preset.blur;
     config.theme.widget_style = preset.widget_style;
+    if let Some(treatment) = preset.glass_treatment {
+        config.theme.glass_treatment = treatment;
+    } else if preset.key == "liquid-glass" {
+        config.theme.glass_treatment = GlassTreatment::Tinted;
+    }
     config.theme.preset = preset.key.clone();
     if let Some(font) = &preset.font_family {
         config.theme.font_family = font.clone();
