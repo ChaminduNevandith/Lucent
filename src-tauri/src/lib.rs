@@ -61,6 +61,7 @@ pub struct AppState {
     apps: AppsService,
     weather: Mutex<WeatherCache>,
     plugins: Arc<LazyLock<PluginService, Box<dyn FnOnce() -> PluginService + Send + Sync>>>,
+    explicit_quit: std::sync::atomic::AtomicBool,
 }
 
 fn main_window(app: &AppHandle, show: bool) -> Result<(), String> {
@@ -257,7 +258,7 @@ fn sync_widget_windows(
                     failures.push(format!("Could not show {}: {error}", widget.name));
                 }
             } else {
-                let _ = window.hide();
+                let _ = window.close();
             }
             continue;
         }
@@ -395,13 +396,27 @@ async fn open_main_window(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn hide_main_window(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.hide().map_err(|e| e.to_string())?;
+        let run_in_background = app
+            .state::<AppState>()
+            .config
+            .lock()
+            .unwrap()
+            .settings
+            .run_in_background;
+        if run_in_background {
+            window.close().map_err(|e| e.to_string())?;
+        } else {
+            window.hide().map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
 
 #[tauri::command]
 fn quit_app(app: AppHandle) {
+    app.state::<AppState>()
+        .explicit_quit
+        .store(true, std::sync::atomic::Ordering::SeqCst);
     app.exit(0);
 }
 
@@ -1818,7 +1833,12 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
                     crate::diag::log(app, &format!("could not reopen main window from tray: {error}"));
                 }
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                app.state::<AppState>()
+                    .explicit_quit
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                app.exit(0);
+            }
             _ => {}
         })
         .build(app)
@@ -1896,6 +1916,7 @@ pub fn run() {
                     .iter()
                     .any(|w| w.enabled && w.kind == WidgetKind::Media),
             );
+            let start_minimized = config.settings.start_minimized;
             app.manage(AppState {
                 config: Mutex::new(config),
                 metrics,
@@ -1903,6 +1924,7 @@ pub fn run() {
                 apps: AppsService::new(),
                 weather: Mutex::new(WeatherCache::default()),
                 plugins,
+                explicit_quit: std::sync::atomic::AtomicBool::new(false),
             });
             // Windows login starts the desktop surfaces directly. Create the
             // control center WebView only when the user explicitly opens it.
@@ -1926,7 +1948,7 @@ pub fn run() {
             state.media.start();
             state.metrics.start();
             let _ = build_tray(app.handle());
-            if !background_start {
+            if !background_start && !start_minimized {
                 if let Err(error) = main_window(app.handle(), true) {
                     crate::diag::log(app.handle(), &format!("main window startup failed: {error}"));
                 }
@@ -2002,13 +2024,10 @@ pub fn run() {
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    let state = window.app_handle().state::<AppState>();
-                    let run_in_background = state.config.lock().unwrap().settings.run_in_background;
-                    if run_in_background {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    }
+                if let tauri::WindowEvent::CloseRequested { .. } = event {
+                    // Allow the Control Center window to close and release its WebView2
+                    // process; `RunEvent::ExitRequested` keeps Lucent alive in the tray
+                    // when `run_in_background` is enabled.
                 }
             }
         })
@@ -2017,8 +2036,14 @@ pub fn run() {
         .run(|app, event| {
             if let RunEvent::ExitRequested { api, .. } = event {
                 let state = app.state::<AppState>();
-                let confirm = state.config.lock().unwrap().settings.confirm_quit;
-                if confirm {
+                let explicit = state
+                    .explicit_quit
+                    .load(std::sync::atomic::Ordering::SeqCst);
+                let (run_in_background, confirm) = {
+                    let cfg = state.config.lock().unwrap();
+                    (cfg.settings.run_in_background, cfg.settings.confirm_quit)
+                };
+                if (!explicit && run_in_background) || confirm {
                     api.prevent_exit();
                 }
             }
